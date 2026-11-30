@@ -103,9 +103,9 @@
       </div>
       <div class="text-xs text-slate-600 space-y-2 leading-relaxed">
         <p><strong>1. Empresa 2018 vs. 2068:</strong> Si eliges Empresa <strong>2068</strong>, el sistema antepone automáticamente <strong>UGI</strong> antes de la sigla en todo el documento (ej. <em>UGI OPS No. 5 de 2026</em>).</p>
-        <p><strong>2. Cálculo automático de plazos:</strong> Al elegir Fecha Inicio y Fecha Terminación se calcula el Plazo Inicial. Si agregas prórrogas y los días no cuadran, verás una alerta con la fecha sugerida para actualizarla con un clic.</p>
-        <p><strong>3. Borradores guardados:</strong> Solo se guarda un borrador cuando empiezas a escribir información en el contrato. Al entrar desde <strong>"Borradores guardados"</strong> se abre directamente el formulario del acta en el punto exacto donde lo dejaste.</p>
-        <p><strong>4. Limpieza rápida:</strong> Dentro de cada acta tienes el botón <strong>"Limpiar campos (escribir nuevo)"</strong> para vaciar el formulario manteniendo el mismo tipo de acta sin crear borradores vacíos.</p>
+        <p><strong>2. Ordenamiento automático de pagos ORPA:</strong> Puedes ingresar los pagos en cualquier orden. El sistema los ordena automáticamente por fecha cronológica (del más antiguo al más reciente) al generar el documento y también tienes el botón <strong>"📅 Ordenar por fecha"</strong>.</p>
+        <p><strong>3. Cálculo automático de plazos:</strong> Al elegir Fecha Inicio y Fecha Terminación se calcula el Plazo Inicial. Si agregas prórrogas y los días no cuadran, verás una alerta con la fecha sugerida para actualizarla con un clic.</p>
+        <p><strong>4. Borradores guardados:</strong> Solo se guarda un borrador cuando empiezas a escribir información en el contrato. Al entrar desde <strong>"Borradores guardados"</strong> se abre directamente el formulario del acta en el punto exacto donde lo dejaste.</p>
       </div>
       <div class="text-right pt-2">
         <button onclick="toggleModal(false)" class="px-4 py-2 rounded-lg unal-navy text-white text-xs font-bold">Entendido</button>
@@ -390,7 +390,6 @@
 
         if (hasWritten) {
           const prev = drafts[state.draftId] || {};
-          // Si ya tenía una plantilla guardada y el usuario solo navegó hacia atrás sin elegir otra nueva, conservamos la plantilla y ruta anterior
           const effectiveTemplateKey = state.selectedTemplateKey || prev.selectedTemplateKey || null;
           const effectiveBreadcrumbs = (state.selectedTemplateKey || state.breadcrumbs.length > 0)
             ? state.breadcrumbs
@@ -595,6 +594,45 @@
       saveStateToStorage();
     }
 
+    // ORDENAMIENTO CRONOLÓGICO DE PAGOS ORPA
+    function comparePagosChronological(a, b) {
+      const dateA = (a && a.fecha) ? a.fecha : '9999-12-31';
+      const dateB = (b && b.fecha) ? b.fecha : '9999-12-31';
+      if (dateA !== dateB) return dateA.localeCompare(dateB);
+      const numA = parseInt(String(a.orpa || '').replace(/\D/g, ''), 10);
+      const numB = parseInt(String(b.orpa || '').replace(/\D/g, ''), 10);
+      if (!isNaN(numA) && !isNaN(numB) && numA !== numB) return numA - numB;
+      return String(a.orpa || '').localeCompare(String(b.orpa || ''));
+    }
+
+    function getSortedActivePagos(pagosList) {
+      return (pagosList || [])
+        .filter(p => (p.orpa && p.orpa.trim()) || p.fecha || Number(p.valor) > 0)
+        .slice()
+        .sort(comparePagosChronological);
+    }
+
+    function sortPagosNow() {
+      const f = state.form;
+      const filled = f.pagos.filter(p => (p.orpa && p.orpa.trim()) || p.fecha || Number(p.valor) > 0);
+      const empty = f.pagos.filter(p => !((p.orpa && p.orpa.trim()) || p.fecha || Number(p.valor) > 0));
+      filled.sort(comparePagosChronological);
+      f.pagos = filled.concat(empty.length > 0 ? empty : (filled.length === 0 ? [{ orpa: '', fecha: '', valor: 0 }] : []));
+      saveStateToStorage();
+      render();
+    }
+
+    function movePago(idx, delta) {
+      const targetIdx = idx + delta;
+      const arr = state.form.pagos;
+      if (targetIdx < 0 || targetIdx >= arr.length) return;
+      const temp = arr[idx];
+      arr[idx] = arr[targetIdx];
+      arr[targetIdx] = temp;
+      saveStateToStorage();
+      render();
+    }
+
     function handleFechaFirmaChange(val) {
       state.form.fechaFirma = val;
       saveStateToStorage();
@@ -672,7 +710,6 @@
       document.getElementById('help-modal').classList.toggle('hidden', !show);
     }
 
-    // NAVEGACIÓN A LA PÁGINA DEDICADA DE BORRADORES GUARDADOS
     function openDraftsPage() {
       saveStateToStorage();
       state.viewMode = 'drafts';
@@ -937,7 +974,6 @@
       }
     }
 
-    // VISTA DEDICADA DE BORRADORES GUARDADOS
     function renderDraftsPageView(container) {
       const drafts = Object.values(getAllDrafts()).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
 
@@ -1407,11 +1443,21 @@
 
                 <!-- PAGOS EFECTUADOS AL CONTRATISTA (CUADRO 2 - ORPA) -->
                 <div class="border border-slate-200 rounded-xl p-4 space-y-3">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-slate-700 uppercase tracking-wide">PAGOS EFECTUADOS AL CONTRATISTA (CUADRO 2 - ORPA)</span>
-                    <button type="button" onclick="addPago()" class="text-xs font-bold bg-[#4d6e1d] hover:bg-[#3d5817] text-white px-3 py-1.5 rounded-lg transition">
-                      + Agregar Pago ORPA
-                    </button>
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span class="text-xs font-bold text-slate-700 uppercase tracking-wide">PAGOS EFECTUADOS AL CONTRATISTA (CUADRO 2 - ORPA)</span>
+                      <p class="text-[11px] text-slate-500 mt-0.5">Puedes registrarlos en cualquier orden: el sistema los ordenará automáticamente por fecha cronológica en el acta.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      ${f.pagos.length > 1 ? `
+                        <button type="button" onclick="sortPagosNow()" class="text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-lg transition">
+                          📅 Ordenar por fecha
+                        </button>
+                      ` : ''}
+                      <button type="button" onclick="addPago()" class="text-xs font-bold bg-[#4d6e1d] hover:bg-[#3d5817] text-white px-3 py-1.5 rounded-lg transition">
+                        + Agregar Pago ORPA
+                      </button>
+                    </div>
                   </div>
                   ${sobranPagos > 0 ? `
                     <div class="bg-amber-50 border border-amber-400 text-amber-900 rounded-lg p-3 text-xs font-bold">
@@ -1421,8 +1467,16 @@
                   ${f.pagos.map((p, idx) => `
                     <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-slate-50 p-3 rounded-lg border border-slate-200/80">
                       <div class="sm:col-span-2">
-                        <label class="block text-[11px] text-slate-500 mb-1">Pago No.</label>
-                        <input type="text" value="${idx + 1}" readonly class="w-full border border-slate-200 bg-white rounded-lg px-3 py-1.5 text-xs font-bold text-slate-600">
+                        <label class="block text-[11px] text-slate-500 mb-1">Fila #</label>
+                        <div class="flex items-center gap-1">
+                          <input type="text" value="${idx + 1}" readonly class="w-full border border-slate-200 bg-white rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-600">
+                          ${f.pagos.length > 1 ? `
+                            <div class="flex flex-col gap-0.5">
+                              <button type="button" onclick="movePago(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Subir fila" class="px-1.5 py-0 text-[10px] leading-tight rounded bg-white border border-slate-300 hover:bg-slate-100 disabled:opacity-30">▲</button>
+                              <button type="button" onclick="movePago(${idx}, 1)" ${idx === f.pagos.length - 1 ? 'disabled' : ''} title="Bajar fila" class="px-1.5 py-0 text-[10px] leading-tight rounded bg-white border border-slate-300 hover:bg-slate-100 disabled:opacity-30">▼</button>
+                            </div>
+                          ` : ''}
+                        </div>
                       </div>
                       <div class="sm:col-span-3">
                         <label class="block text-[11px] text-slate-500 mb-1">ORPA No.</label>
@@ -2096,7 +2150,8 @@
 
             else if (tblText.includes('BALANCE FINANCIERO')) {
               let pagoRowIdx = 0;
-              const pagosActivos = f.pagos.filter(p => p.orpa || Number(p.valor) > 0);
+              // Ordenamos cronológicamente los pagos activos antes de insertarlos en el cuadro oficial
+              const pagosActivos = getSortedActivePagos(f.pagos);
               rows.forEach((tr, rIdx) => {
                 const cells = Array.from(tr.getElementsByTagNameNS(ns, 'tc'));
                 if (!cells.length) return;
