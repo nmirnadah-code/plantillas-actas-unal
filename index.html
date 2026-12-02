@@ -102,7 +102,7 @@
         <button onclick="toggleModal(false)" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
       </div>
       <div class="text-xs text-slate-600 space-y-2 leading-relaxed">
-        <p><strong>1. Empresa 2018 vs. 2068:</strong> Si eliges Empresa <strong>2068</strong>, el sistema antepone automáticamente <strong>UGI</strong> antes de la sigla en todo el documento (ej. <em>UGI OPS No. 5 de 2026</em>).</p>
+        <p><strong>1. Empresa 2018 vs. 2068:</strong> Si eliges Empresa <strong>2068</strong>, el sistema antepone automáticamente <strong>UGI</strong> antes de la sigla en todo el documento (ej. <em>UGI  No. 5 de 2026</em>).</p>
         <p><strong>2. Ordenamiento automático de pagos ORPA:</strong> Puedes ingresar los pagos en cualquier orden. El sistema los ordena automáticamente por fecha cronológica (del más antiguo al más reciente) al generar el documento y también tienes el botón <strong>"📅 Ordenar por fecha"</strong>.</p>
         <p><strong>3. Cálculo automático de plazos:</strong> Al elegir Fecha Inicio y Fecha Terminación se calcula el Plazo Inicial. Si agregas prórrogas y los días no cuadran, verás una alerta con la fecha sugerida para actualizarla con un clic.</p>
         <p><strong>4. Borradores guardados:</strong> Solo se guarda un borrador cuando empiezas a escribir información en el contrato. Al entrar desde <strong>"Borradores guardados"</strong> se abre directamente el formulario del acta en el punto exacto donde lo dejaste.</p>
@@ -218,7 +218,8 @@
       { code: 'ODO', label: 'ODO - Obra', docName: 'OBRA' },
       { code: 'OFO', label: 'OFO - Consultoría Vig. Futura', docName: 'CONSULTORÍA VIGENCIA FUTURA' },
       { code: 'OFS', label: 'OFS - Orden Vig. Futura', docName: 'ORDEN CONTRACTUAL VIGENCIA FUTURA' },
-      { code: 'OSF', label: 'OSF - Prestación de Servicios Futura', docName: 'PRESTACIÓN DE SERVICIOS FUTURA' }
+      { code: 'OSF', label: 'OSF - Prestación de Servicios Futura', docName: 'PRESTACIÓN DE SERVICIOS FUTURA' },
+      { code: 'OOF', label: 'OOF - Obra de Vigencia Futura', docName: 'ORDEN CONTRACTUAL DE OBRA VIG FUTURA' },
     ];
 
     const initialForm = () => ({
