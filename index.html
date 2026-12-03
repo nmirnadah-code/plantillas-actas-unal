@@ -410,16 +410,24 @@
       { code: 'ODO', label: 'ODO - Obra', docName: 'OBRA' },
       { code: 'OOF', label: 'OOF - Obra Vigencia Futura', docName: 'OBRA VIGENCIA FUTURA' },
       { code: 'OFO', label: 'OFO - Consultoría Vig. Futura', docName: 'CONSULTORÍA VIGENCIA FUTURA' },
-      { code: 'OFS', label: 'OFS - Orden Vig. Futura', docName: 'VIGENCIA FUTURA' },
+      { code: 'OFS', label: 'OFS - Orden Vig. Futura', docName: 'ORDEN CONTRACTUAL VIGENCIA FUTURA' },
       { code: 'OSF', label: 'OSF - Prestación de Servicios Futura', docName: 'PRESTACIÓN DE SERVICIOS FUTURA' }
     ];
+
+    function getTodayIso() {
+      const hoy = new Date();
+      const yyyy = hoy.getFullYear();
+      const mm = String(hoy.getMonth() + 1).padStart(2, '0');
+      const dd = String(hoy.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
 
     const initialForm = () => ({
       codigoEmpresa: '2018',
       sigla: 'OPS',
       numero: '',
-      anio: '2026',
-      fechaFirma: '2026-11-21',
+      anio: String(new Date().getFullYear()),
+      fechaFirma: getTodayIso(),
       tipoPersona: 'natural',
       genero: 'M',
       contratista: '',
