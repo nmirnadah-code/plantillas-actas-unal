@@ -57,11 +57,15 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
+        <button onclick="toggleInfographicModal(true)"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#84a938] hover:bg-[#71922e] text-white shadow-xs transition cursor-pointer">
+          <span>📋</span> ¿Qué órdenes requieren acta?
+        </button>
         <button id="autosave-indicator" onclick="openDraftsPage()" title="Ir a la página de borradores guardados"
           class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border border-emerald-600/60 transition cursor-pointer">
           <span>💾</span> <span id="autosave-text">Borradores guardados</span>
         </button>
-        <button onclick="toggleModal(true)" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#293829] hover:bg-[#344734] text-[#b4dc5e] border border-[#84a938]/40 transition flex items-center gap-1.5">
+        <button onclick="toggleModal(true)" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#293829] hover:bg-[#344734] text-[#b4dc5e] border border-[#84a938]/40 transition flex items-center gap-1.5 cursor-pointer">
           <span>🎓</span> ¿Cómo funciona?
         </button>
       </div>
@@ -70,6 +74,194 @@
 
   <!-- CONTENIDO PRINCIPAL -->
   <main class="flex-1 w-full px-6 py-6" id="app-container"></main>
+
+  <!-- MODAL INFOGRAFÍA: ¿QUÉ ÓRDENES REQUIEREN ACTA DE LIQUIDACIÓN? -->
+  <div id="infographic-modal" class="hidden fixed inset-0 bg-slate-900/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border-2 unal-lime-border">
+      <!-- ENCABEZADO INFOGRAFÍA -->
+      <div class="unal-navy text-white px-6 py-4 flex items-center justify-between shrink-0 border-b-4 border-[#84a938]">
+        <div>
+          <div class="text-[11px] font-bold tracking-widest text-[#b4dc5e] uppercase">GUÍA VISUAL DE LIQUIDACIÓN CONTRACTUAL • UNAL</div>
+          <h3 class="font-extrabold text-lg md:text-xl text-white">¿A qué órdenes contractuales se les elabora Acta de Liquidación?</h3>
+        </div>
+        <button onclick="toggleInfographicModal(false)" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold cursor-pointer">
+          ✕ Cerrar
+        </button>
+      </div>
+
+      <!-- CUERPO INFOGRAFÍA -->
+      <div class="p-6 overflow-y-auto space-y-5 bg-slate-50">
+
+        <!-- REGLA GENERAL BANNER -->
+        <div class="bg-white border-l-4 border-[#84a938] rounded-xl p-4 shadow-xs flex items-start gap-3">
+          <div class="w-9 h-9 rounded-lg bg-[#f1f6e4] text-[#4d661b] flex items-center justify-center font-extrabold text-lg shrink-0">⚖️</div>
+          <div class="text-xs md:text-sm text-slate-700 leading-relaxed">
+            <strong class="text-slate-900">Regla General:</strong> Todas las órdenes contractuales listadas en el sistema requieren Acta de Liquidación, <strong class="text-amber-800">a excepción de OPS, ODC y OSE celebradas con Persona Natural</strong> cuando finalizan de manera ordinaria y sin saldos pendientes (salvo que presenten alguna condición especial).
+          </div>
+        </div>
+
+        <!-- DOS COLUMNAS PRINCIPALES -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+          <!-- COLUMNA 1: SIEMPRE REQUIEREN ACTA (7 cols) -->
+          <div class="lg:col-span-7 bg-white rounded-2xl border-2 border-emerald-500/40 p-5 shadow-xs space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-extrabold text-sm">✓</span>
+                <div>
+                  <h4 class="font-extrabold text-slate-900 text-sm md:text-base">1. SIEMPRE requieren Acta de Liquidación</h4>
+                  <p class="text-[11px] text-slate-500">Tanto en Persona Natural como en Persona Jurídica</p>
+                </div>
+              </div>
+              <span class="text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">Obligatoria</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <div class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80 flex items-center gap-2.5">
+                <span class="px-2 py-1 rounded-md bg-emerald-700 text-white font-extrabold text-[11px] shrink-0">OSU</span>
+                <div>
+                  <div class="font-bold text-slate-900">Suministro</div>
+                  <div class="text-[11px] text-slate-500">Natural o Jurídica</div>
+                </div>
+              </div>
+
+              <div class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80 flex items-center gap-2.5">
+                <span class="px-2 py-1 rounded-md bg-emerald-700 text-white font-extrabold text-[11px] shrink-0">OCO</span>
+                <div>
+                  <div class="font-bold text-slate-900">Consultoría</div>
+                  <div class="text-[11px] text-slate-500">Natural o Jurídica</div>
+                </div>
+              </div>
+
+              <div class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80 flex items-center gap-2.5">
+                <span class="px-2 py-1 rounded-md bg-emerald-700 text-white font-extrabold text-[11px] shrink-0">OCA</span>
+                <div>
+                  <div class="font-bold text-slate-900">Arrendamiento</div>
+                  <div class="text-[11px] text-slate-500">Natural o Jurídica</div>
+                </div>
+              </div>
+
+              <div class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80 flex items-center gap-2.5">
+                <span class="px-2 py-1 rounded-md bg-emerald-700 text-white font-extrabold text-[11px] shrink-0">ODO</span>
+                <div>
+                  <div class="font-bold text-slate-900">Obra</div>
+                  <div class="text-[11px] text-slate-500">Natural o Jurídica</div>
+                </div>
+              </div>
+
+              <div class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80 flex items-center gap-2.5">
+                <span class="px-2 py-1 rounded-md bg-[#1c2838] text-[#b4dc5e] font-extrabold text-[11px] shrink-0">OOF</span>
+                <div>
+                  <div class="font-bold text-slate-900">Obra Vigencia Futura</div>
+                  <div class="text-[11px] text-slate-500">Natural o Jurídica</div>
+                </div>
+              </div>
+
+              <div class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80 flex items-center gap-2.5">
+                <span class="px-2 py-1 rounded-md bg-[#1c2838] text-[#b4dc5e] font-extrabold text-[11px] shrink-0">OFO</span>
+                <div>
+                  <div class="font-bold text-slate-900">Consultoría Vig. Futura</div>
+                  <div class="text-[11px] text-slate-500">Natural o Jurídica</div>
+                </div>
+              </div>
+
+              <div class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80 flex items-center gap-2.5">
+                <span class="px-2 py-1 rounded-md bg-[#1c2838] text-[#b4dc5e] font-extrabold text-[11px] shrink-0">OFS</span>
+                <div>
+                  <div class="font-bold text-slate-900">Orden Vig. Futura</div>
+                  <div class="text-[11px] text-slate-500">Natural o Jurídica</div>
+                </div>
+              </div>
+
+              <div class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80 flex items-center gap-2.5">
+                <span class="px-2 py-1 rounded-md bg-[#1c2838] text-[#b4dc5e] font-extrabold text-[11px] shrink-0">OSF</span>
+                <div>
+                  <div class="font-bold text-slate-900">Prest. Servicios Futura</div>
+                  <div class="text-[11px] text-slate-500">Natural o Jurídica</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-950 flex items-center gap-2.5">
+              <span class="text-base">🏢</span>
+              <div>
+                <strong>Persona Jurídica (Empresas):</strong> Las órdenes <strong>OPS, ODC y OSE</strong> suscritas con <strong>Persona Jurídica</strong> también requieren Acta de Liquidación.
+              </div>
+            </div>
+          </div>
+
+          <!-- COLUMNA 2: EXCEPCIÓN Y CONDICIONES ESPECIALES (5 cols) -->
+          <div class="lg:col-span-5 bg-white rounded-2xl border-2 border-amber-400/70 p-5 shadow-xs flex flex-col justify-between space-y-4">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-8 h-8 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center font-extrabold text-sm">!</span>
+                  <div>
+                    <h4 class="font-extrabold text-slate-900 text-sm md:text-base">2. Excepción (Persona Natural)</h4>
+                    <p class="text-[11px] text-slate-500">No requieren acta en ejecución normal</p>
+                  </div>
+                </div>
+                <span class="text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-amber-100 text-amber-900">Condicional</span>
+              </div>
+
+              <!-- SIGLAS EN EXCEPCIÓN -->
+              <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-300">
+                  <div class="font-extrabold text-sm text-amber-900">OPS</div>
+                  <div class="text-[10px] text-slate-600 leading-tight mt-0.5">Prestación de Servicios</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-300">
+                  <div class="font-extrabold text-sm text-amber-900">ODC</div>
+                  <div class="text-[10px] text-slate-600 leading-tight mt-0.5">Orden de Compra</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-300">
+                  <div class="font-extrabold text-sm text-amber-900">OSE</div>
+                  <div class="text-[10px] text-slate-600 leading-tight mt-0.5">Orden de Servicios</div>
+                </div>
+              </div>
+
+              <div class="text-xs text-slate-600 bg-slate-100 rounded-xl p-3">
+                Si son de <strong>Persona Natural</strong>, cumplieron su plazo ordinario y se pagó el 100% sin novedades, <strong>NO requieren acta de liquidación</strong>.
+              </div>
+
+              <!-- PERO SÍ REQUIEREN ACTA SI SE CUMPLE ALGUNA CONDICIÓN -->
+              <div class="bg-rose-50/80 border border-rose-200 rounded-xl p-3.5 space-y-2">
+                <div class="text-xs font-extrabold text-rose-900 uppercase tracking-wide flex items-center gap-1.5">
+                  <span>⚡</span> PERO SÍ requieren Acta si ocurre alguna de estas condiciones:
+                </div>
+                <ul class="space-y-1.5 text-xs text-slate-800">
+                  <li class="flex items-start gap-2">
+                    <span class="text-rose-600 font-bold">1.</span>
+                    <span><strong>Terminación anticipada</strong> (de mutuo acuerdo o unilateral).</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <span class="text-rose-600 font-bold">2.</span>
+                    <span><strong>Saldo a favor del contratista</strong> (valor causado pendiente por cobrar).</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <span class="text-rose-600 font-bold">3.</span>
+                    <span><strong>Saldo sin ejecutar para anular</strong> (o orden nunca ejecutada).</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <span class="text-rose-600 font-bold">4.</span>
+                    <span><strong>Anomalía o novedad contractual</strong> (incumplimiento, cesión, controversia o ajuste financiero).</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
+              <span>Facultad de Ingeniería • UNAL</span>
+              <button onclick="toggleInfographicModal(false)" class="px-4 py-1.5 rounded-lg unal-navy text-white font-bold text-xs cursor-pointer">
+                Entendido
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- MODAL FLOTANTE DE VISTA PREVIA -->
   <div id="preview-modal" class="hidden fixed inset-0 bg-slate-900/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
@@ -102,7 +294,7 @@
         <button onclick="toggleModal(false)" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
       </div>
       <div class="text-xs text-slate-600 space-y-2 leading-relaxed">
-        <p><strong>1. Empresa 2018 vs. 2068:</strong> Si eliges Empresa <strong>2068</strong>, el sistema antepone automáticamente <strong>UGI</strong> antes de la sigla en todo el documento (ej. <em>UGI  No. 5 de 2026</em>).</p>
+        <p><strong>1. Empresa 2018 vs. 2068:</strong> Si eliges Empresa <strong>2068</strong>, el sistema antepone automáticamente <strong>UGI</strong> antes de la sigla en todo el documento (ej. <em>UGI OPS No. 5 de 2026</em>).</p>
         <p><strong>2. Ordenamiento automático de pagos ORPA:</strong> Puedes ingresar los pagos en cualquier orden. El sistema los ordena automáticamente por fecha cronológica (del más antiguo al más reciente) al generar el documento y también tienes el botón <strong>"📅 Ordenar por fecha"</strong>.</p>
         <p><strong>3. Cálculo automático de plazos:</strong> Al elegir Fecha Inicio y Fecha Terminación se calcula el Plazo Inicial. Si agregas prórrogas y los días no cuadran, verás una alerta con la fecha sugerida para actualizarla con un clic.</p>
         <p><strong>4. Borradores guardados:</strong> Solo se guarda un borrador cuando empiezas a escribir información en el contrato. Al entrar desde <strong>"Borradores guardados"</strong> se abre directamente el formulario del acta en el punto exacto donde lo dejaste.</p>
@@ -216,10 +408,10 @@
       { code: 'OCA', label: 'OCA - Arrendamiento', docName: 'ARRENDAMIENTO' },
       { code: 'ODC', label: 'ODC - Compra', docName: 'COMPRA' },
       { code: 'ODO', label: 'ODO - Obra', docName: 'OBRA' },
+      { code: 'OOF', label: 'OOF - Obra Vigencia Futura', docName: 'OBRA VIGENCIA FUTURA' },
       { code: 'OFO', label: 'OFO - Consultoría Vig. Futura', docName: 'CONSULTORÍA VIGENCIA FUTURA' },
       { code: 'OFS', label: 'OFS - Orden Vig. Futura', docName: 'VIGENCIA FUTURA' },
-      { code: 'OSF', label: 'OSF - Prestación de Servicios Futura', docName: 'PRESTACIÓN DE SERVICIOS FUTURA' },
-      { code: 'OOF', label: 'OOF - Obra de Vigencia Futura', docName: 'OBRA VIG FUTURA' },
+      { code: 'OSF', label: 'OSF - Prestación de Servicios Futura', docName: 'PRESTACIÓN DE SERVICIOS FUTURA' }
     ];
 
     const initialForm = () => ({
@@ -595,7 +787,6 @@
       saveStateToStorage();
     }
 
-    // ORDENAMIENTO CRONOLÓGICO DE PAGOS ORPA
     function comparePagosChronological(a, b) {
       const dateA = (a && a.fecha) ? a.fecha : '9999-12-31';
       const dateB = (b && b.fecha) ? b.fecha : '9999-12-31';
@@ -705,10 +896,36 @@
       const siglaPrefixed = getFormattedSigla();
       const numClean = getCleanOrderNumber() || '___';
       badge.innerHTML = `Vista previa en documento: <strong>${escHtml(siglaPrefixed)} No. ${escHtml(numClean)} de ${escHtml(f.anio || '2026')}</strong>`;
+      updateExcepcionWarning();
+    }
+
+    function updateExcepcionWarning() {
+      const box = document.getElementById('excepcion-orden-alert');
+      if (!box) return;
+      const f = state.form;
+      const esExcepcionBase = ['OPS', 'ODC', 'OSE'].includes(f.sigla) && f.tipoPersona === 'natural';
+      const esCasoOrdinarioSinSaldos = state.selectedTemplateKey === 'mutuo_sin_anular_sin_favor';
+
+      if (esExcepcionBase && esCasoOrdinarioSinSaldos) {
+        box.className = 'bg-amber-50 border border-amber-400 rounded-xl p-3.5 text-xs text-amber-950 flex items-start gap-2.5';
+        box.innerHTML = `
+          <span class="text-base mt-0.5">⚠️</span>
+          <div>
+            <strong>Nota normativa (${escHtml(f.sigla)} - Persona Natural):</strong> Por regla general, las órdenes <strong>OPS, ODC y OSE</strong> con Persona Natural en terminación ordinaria y sin saldos <strong>no requieren Acta de Liquidación</strong>, salvo que exista alguna condición especial o anomalía contractual (incumplimiento, cesión, ajuste o novedad que deba quedar documentada).
+          </div>
+        `;
+      } else {
+        box.className = 'hidden';
+        box.innerHTML = '';
+      }
     }
 
     function toggleModal(show) {
       document.getElementById('help-modal').classList.toggle('hidden', !show);
+    }
+
+    function toggleInfographicModal(show) {
+      document.getElementById('infographic-modal').classList.toggle('hidden', !show);
     }
 
     function openDraftsPage() {
@@ -1119,6 +1336,14 @@
                 </button>
               `).join('')}
             </div>
+
+            <!-- ACCESO RÁPIDO A LA INFOGRAFÍA DESDE EL INICIO -->
+            <div class="mt-6 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+              <span>¿Tienes dudas sobre si a una <strong>OPS, ODC, OSE u OOF</strong> se le hace acta de liquidación?</span>
+              <button type="button" onclick="toggleInfographicModal(true)" class="font-bold text-[#4d661b] hover:underline flex items-center gap-1 cursor-pointer">
+                <span>📋</span> Ver infografía de órdenes aplicables →
+              </button>
+            </div>
           </div>
         </div>
       `;
@@ -1242,7 +1467,13 @@
                 <!-- INDICADOR VISUAL DE IDENTIFICACIÓN DE LA ORDEN -->
                 <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200/80 rounded-lg px-3.5 py-2 text-xs text-slate-600">
                   <span id="orden-preview-badge">Vista previa en documento: <strong>${escHtml(siglaPrefixed)} No. ${escHtml(numClean)} de ${escHtml(f.anio || '2026')}</strong></span>
+                  <button type="button" onclick="toggleInfographicModal(true)" class="text-[11px] font-bold text-[#4d661b] hover:underline cursor-pointer">
+                    📋 Ver reglas por tipo de orden
+                  </button>
                 </div>
+
+                <!-- AVISO CONDICIONAL SI ELIGE OPS / ODC / OSE EN PERSONA NATURAL Y CASO 1 -->
+                <div id="excepcion-orden-alert" class="hidden"></div>
 
                 <!-- AVISO VISIBLE SOBRE REGLA DE FECHA DE CORTE DE LA DECANA -->
                 <div class="bg-[#eff6ff] border border-[#93c5fd] rounded-xl p-3.5 flex items-start gap-3">
@@ -1616,6 +1847,7 @@
           </div>
         </div>
       `;
+      updateExcepcionWarning();
       calcAll();
     }
 
@@ -2151,7 +2383,6 @@
 
             else if (tblText.includes('BALANCE FINANCIERO')) {
               let pagoRowIdx = 0;
-              // Ordenamos cronológicamente los pagos activos antes de insertarlos en el cuadro oficial
               const pagosActivos = getSortedActivePagos(f.pagos);
               rows.forEach((tr, rIdx) => {
                 const cells = Array.from(tr.getElementsByTagNameNS(ns, 'tc'));
