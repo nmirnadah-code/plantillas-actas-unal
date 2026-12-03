@@ -277,7 +277,7 @@
       </div>
       <div class="text-xs text-slate-600 space-y-2 leading-relaxed">
         <p><strong>1. Empresa 2018 vs. 2068:</strong> Si eliges Empresa <strong>2068</strong>, el sistema antepone automáticamente <strong>UGI</strong> antes de la sigla en todo el documento (ej. <em>UGI OPS No. 5 de 2026</em>).</p>
-        <p><strong>2. Ordenadora del Gasto desbloqueable:</strong> El nombre y cédula de la Decana vienen protegidos con bloqueo automático según la fecha de firma, pero puedes presionar el botón <em>Desbloquear</em> cuando exista encargatura.</p>
+        <p><strong>2. Ordenadora del Gasto desbloqueable:</strong> El nombre y cédula de la Decana vienen protegidos con bloqueo automático según la fecha de firma, pero puedes presionar el botón <em>Cambiar Decana / Cédula</em> cuando exista encargatura.</p>
         <p><strong>3. Concordancia de género y formatos:</strong> Si seleccionas Persona Natural Femenina, el texto cambia automáticamente a <em>LA CONTRATISTA</em> / <em>la contratista</em> (manteniendo <em>CONTRATISTA</em> en la firma), y los acuerdos (<em>PRIMERO</em>, <em>SEGUNDO</em>, etc.) y saldos clave quedan en negrita.</p>
         <p><strong>4. Control de firmas en página:</strong> Al generar el Word se aplica retención de párrafo para evitar que las firmas queden solas en la última hoja.</p>
       </div>
@@ -2085,6 +2085,29 @@
       }
     }
 
+    function setRunBoldState(xmlDoc, runEl, isBold) {
+      if (!runEl) return;
+      const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+      let rPr = runEl.getElementsByTagNameNS(ns, 'rPr')[0];
+      if (!rPr) {
+        rPr = xmlDoc.createElementNS(ns, 'w:rPr');
+        runEl.insertBefore(rPr, runEl.firstChild);
+      }
+      const existingB = Array.from(rPr.getElementsByTagNameNS(ns, 'b'));
+      const existingBCs = Array.from(rPr.getElementsByTagNameNS(ns, 'bCs'));
+      if (isBold) {
+        if (existingB.length === 0) rPr.appendChild(xmlDoc.createElementNS(ns, 'w:b'));
+        if (existingBCs.length === 0) rPr.appendChild(xmlDoc.createElementNS(ns, 'w:bCs'));
+      } else {
+        existingB.forEach(node => rPr.removeChild(node));
+        existingBCs.forEach(node => rPr.removeChild(node));
+      }
+    }
+
+    function makeRunBold(xmlDoc, runEl) {
+      setRunBoldState(xmlDoc, runEl, true);
+    }
+
     function setCellText(tc, text, options = {}) {
       if (!tc) return;
       const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -2115,15 +2138,10 @@
           runs[0].appendChild(t);
         }
         t.textContent = text;
-        if (options.bold) {
-          let rPr = runs[0].getElementsByTagNameNS(ns, 'rPr')[0];
-          if (!rPr) {
-            rPr = tc.ownerDocument.createElementNS(ns, 'w:rPr');
-            runs[0].insertBefore(rPr, runs[0].firstChild);
-          }
-          if (!rPr.getElementsByTagNameNS(ns, 'b')[0]) {
-            rPr.appendChild(tc.ownerDocument.createElementNS(ns, 'w:b'));
-          }
+        if (options.bold === true) {
+          setRunBoldState(tc.ownerDocument, runs[0], true);
+        } else if (options.bold === false) {
+          setRunBoldState(tc.ownerDocument, runs[0], false);
         }
         for (let i = 1; i < runs.length; i++) p.removeChild(runs[i]);
       } else {
@@ -2136,8 +2154,9 @@
         sz.setAttribute('w:val', '22');
         rPr.appendChild(rFonts);
         rPr.appendChild(sz);
-        if (options.bold) {
+        if (options.bold === true) {
           rPr.appendChild(tc.ownerDocument.createElementNS(ns, 'w:b'));
+          rPr.appendChild(tc.ownerDocument.createElementNS(ns, 'w:bCs'));
         }
         const t = tc.ownerDocument.createElementNS(ns, 'w:t');
         t.textContent = text;
@@ -2147,34 +2166,6 @@
       }
       const allPs = Array.from(tc.getElementsByTagNameNS(ns, 'p'));
       for (let i = 1; i < allPs.length; i++) tc.removeChild(allPs[i]);
-    }
-
-    function setCellMixedRuns(tc, segments) {
-      if (!tc) return;
-      const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
-      while (tc.firstChild) tc.removeChild(tc.firstChild);
-      const p = tc.ownerDocument.createElementNS(ns, 'w:p');
-      segments.forEach(seg => {
-        const r = tc.ownerDocument.createElementNS(ns, 'w:r');
-        const rPr = tc.ownerDocument.createElementNS(ns, 'w:rPr');
-        const rFonts = tc.ownerDocument.createElementNS(ns, 'w:rFonts');
-        rFonts.setAttribute('w:ascii', 'Calibri');
-        rFonts.setAttribute('w:hAnsi', 'Calibri');
-        const sz = tc.ownerDocument.createElementNS(ns, 'w:sz');
-        sz.setAttribute('w:val', '22');
-        rPr.appendChild(rFonts);
-        rPr.appendChild(sz);
-        if (seg.bold) {
-          rPr.appendChild(tc.ownerDocument.createElementNS(ns, 'w:b'));
-        }
-        const t = tc.ownerDocument.createElementNS(ns, 'w:t');
-        t.setAttribute('xml:space', 'preserve');
-        t.textContent = seg.text;
-        r.appendChild(rPr);
-        r.appendChild(t);
-        p.appendChild(r);
-      });
-      tc.appendChild(p);
     }
 
     function setCellTwoLines(tc, line1, line2, options = {}) {
@@ -2201,6 +2192,7 @@
         rPr.appendChild(sz);
         if ((idx === 0 && options.boldLine1) || (idx === 1 && options.boldLine2)) {
           rPr.appendChild(tc.ownerDocument.createElementNS(ns, 'w:b'));
+          rPr.appendChild(tc.ownerDocument.createElementNS(ns, 'w:bCs'));
         }
         const t = tc.ownerDocument.createElementNS(ns, 'w:t');
         t.textContent = line;
@@ -2211,20 +2203,7 @@
       });
     }
 
-    function makeRunBold(xmlDoc, runEl) {
-      if (!runEl) return;
-      const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
-      let rPr = runEl.getElementsByTagNameNS(ns, 'rPr')[0];
-      if (!rPr) {
-        rPr = xmlDoc.createElementNS(ns, 'w:rPr');
-        runEl.insertBefore(rPr, runEl.firstChild);
-      }
-      if (!rPr.getElementsByTagNameNS(ns, 'b')[0]) {
-        rPr.appendChild(xmlDoc.createElementNS(ns, 'w:b'));
-      }
-    }
-
-    // Reemplazo con soporte para inyectar fragmentos en negrita dentro de párrafos existentes
+    // Reemplazo con soporte exacto para negrita/normal sin heredar negritas no deseadas
     function replaceWithRichSegments(xmlDoc, targetPhrase, richParts) {
       const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
       const paragraphs = Array.from(xmlDoc.getElementsByTagNameNS(ns, 'p'));
@@ -2233,25 +2212,55 @@
         const runs = Array.from(p.getElementsByTagNameNS(ns, 'r'));
         if (!runs.length) return;
         const fullText = runs.map(r => r.textContent).join('');
-        if (!fullText.includes(targetPhrase)) return;
+        const matchIdx = fullText.indexOf(targetPhrase);
+        if (matchIdx === -1) return;
 
-        // Reconstruir conservando estilo base del primer run
-        const firstRPr = runs[0].getElementsByTagNameNS(ns, 'rPr')[0];
-        const partsSplit = fullText.split(targetPhrase);
+        // Encontrar el run donde empieza el texto previo y el run donde termina targetPhrase para preservar sus estilos propios
+        let acc = 0;
+        let preRPr = runs[0].getElementsByTagNameNS(ns, 'rPr')[0];
+        let postRPr = runs[runs.length - 1].getElementsByTagNameNS(ns, 'rPr')[0];
+        const endIdx = matchIdx + targetPhrase.length;
+
+        runs.forEach(r => {
+          const rLen = r.textContent.length;
+          if (acc <= matchIdx && matchIdx < acc + rLen) {
+            const candidate = r.getElementsByTagNameNS(ns, 'rPr')[0];
+            if (candidate) preRPr = candidate;
+          }
+          if (acc <= endIdx && endIdx <= acc + rLen) {
+            const candidate = r.getElementsByTagNameNS(ns, 'rPr')[0];
+            if (candidate) postRPr = candidate;
+          }
+          acc += rLen;
+        });
+
+        // Tomar como base para el texto no-negrita un rPr limpio sin <w:b/>
+        const cleanBaseRPr = preRPr ? preRPr.cloneNode(true) : xmlDoc.createElementNS(ns, 'w:rPr');
+        Array.from(cleanBaseRPr.getElementsByTagNameNS(ns, 'b')).forEach(n => cleanBaseRPr.removeChild(n));
+        Array.from(cleanBaseRPr.getElementsByTagNameNS(ns, 'bCs')).forEach(n => cleanBaseRPr.removeChild(n));
+
+        const cleanPostRPr = postRPr ? postRPr.cloneNode(true) : cleanBaseRPr.cloneNode(true);
+        Array.from(cleanPostRPr.getElementsByTagNameNS(ns, 'b')).forEach(n => cleanPostRPr.removeChild(n));
+        Array.from(cleanPostRPr.getElementsByTagNameNS(ns, 'bCs')).forEach(n => cleanPostRPr.removeChild(n));
+
+        const beforeText = fullText.slice(0, matchIdx);
+        const afterText = fullText.slice(endIdx);
 
         while (runs.length > 0) {
           const oldR = runs.pop();
           if (oldR.parentNode === p) p.removeChild(oldR);
         }
 
-        const appendStyledRun = (txt, isBold) => {
+        const appendRunWithRPr = (txt, baseRPrNode, forceBoldState) => {
           if (!txt) return;
           const r = xmlDoc.createElementNS(ns, 'w:r');
-          const rPr = firstRPr ? firstRPr.cloneNode(true) : xmlDoc.createElementNS(ns, 'w:rPr');
-          if (isBold && !rPr.getElementsByTagNameNS(ns, 'b')[0]) {
-            rPr.appendChild(xmlDoc.createElementNS(ns, 'w:b'));
-          }
+          const rPr = baseRPrNode.cloneNode(true);
           r.appendChild(rPr);
+          if (forceBoldState === true) {
+            setRunBoldState(xmlDoc, r, true);
+          } else if (forceBoldState === false) {
+            setRunBoldState(xmlDoc, r, false);
+          }
           const t = xmlDoc.createElementNS(ns, 'w:t');
           t.setAttribute('xml:space', 'preserve');
           t.textContent = txt;
@@ -2259,12 +2268,16 @@
           p.appendChild(r);
         };
 
-        partsSplit.forEach((chunk, idx) => {
-          appendStyledRun(chunk, false);
-          if (idx < partsSplit.length - 1) {
-            richParts.forEach(rp => appendStyledRun(rp.text, rp.bold));
-          }
+        // 1. Texto anterior (conservando negrita si el texto original previo la tenía, ej. "y por la otra, ")
+        appendRunWithRPr(beforeText, preRPr ? preRPr : cleanBaseRPr, null);
+
+        // 2. Fragmentos de la cláusula del contratista (control estricto: solo nombre, cédula, empresa y NIT en negrita)
+        richParts.forEach(rp => {
+          appendRunWithRPr(rp.text, cleanBaseRPr, Boolean(rp.bold));
         });
+
+        // 3. Texto posterior ("y que en adelante se denominará EL/LA CONTRATISTA, hemos convenido...") SIN negrita heredada
+        appendRunWithRPr(afterText, cleanPostRPr, false);
       });
     }
 
@@ -2337,7 +2350,6 @@
       const ordinalRegex = /^\s*(PRIMERO|SEGUNDO|TERCERO|CUARTO|QUINTO|SEXTO|SÉPTIMO|SEPTIMO|OCTAVO|NOVENO|DÉCIMO|DECIMO|UNDÉCIMO|DUODÉCIMO)\s*[\.:-]?/i;
 
       paragraphs.forEach(p => {
-        // Verificar si el párrafo está dentro de la tabla de firmas (para NO alterar la palabra CONTRATISTA de la firma)
         let parent = p.parentNode;
         let inSignatureTable = false;
         while (parent) {
@@ -2389,6 +2401,15 @@
             });
           });
         }
+
+        // 3. Asegurar que EL CONTRATISTA / LA CONTRATISTA en el párrafo introductorio ("se denominará EL/LA CONTRATISTA") esté en negrita
+        if (fullTxt.includes('denominará') && (fullTxt.includes('EL CONTRATISTA') || fullTxt.includes('LA CONTRATISTA'))) {
+          runs.forEach(r => {
+            if (r.textContent.includes('EL CONTRATISTA') || r.textContent.includes('LA CONTRATISTA') || r.textContent.includes('CONTRATISTA')) {
+              makeRunBold(xmlDoc, r);
+            }
+          });
+        }
       });
     }
 
@@ -2398,7 +2419,6 @@
       if (!body) return;
 
       const children = Array.from(body.childNodes);
-      // Buscar la última tabla del documento (tabla de firmas)
       let sigTblIdx = -1;
       for (let i = children.length - 1; i >= 0; i--) {
         if (children[i].localName === 'tbl') {
@@ -2410,7 +2430,6 @@
 
       const sigTable = children[sigTblIdx];
 
-      // Evitar que las filas de la tabla de firmas se partan entre páginas y mantenerlas unidas
       const sigRows = Array.from(sigTable.getElementsByTagNameNS(ns, 'tr'));
       sigRows.forEach((tr, rIdx) => {
         let trPr = tr.getElementsByTagNameNS(ns, 'trPr')[0];
@@ -2436,7 +2455,6 @@
         }
       });
 
-      // Localizar los últimos párrafos con texto antes de la tabla de firmas ("En constancia...") y unirlos con keepNext
       let nonEmptyCount = 0;
       for (let i = sigTblIdx - 1; i >= 0 && nonEmptyCount < 2; i--) {
         const node = children[i];
@@ -2458,7 +2476,6 @@
         }
       }
 
-      // Reducir ligeramente el interlineado general (de 1.15/1.5 a 1.08) para compactar y asegurar que texto + firmas cierren juntos
       const allPs = Array.from(xmlDoc.getElementsByTagNameNS(ns, 'p'));
       allPs.forEach(p => {
         const pPr = p.getElementsByTagNameNS(ns, 'pPr')[0];
@@ -2527,7 +2544,8 @@
       const motivoAnticipadaNorm = normalizeSentenceCase(f.motivoAnticipada, false) || 'acuerdo mutuo entre las partes';
       const motivoNoEjecNorm = normalizeSentenceCase(f.motivoNoEjecutada, false) || 'no se inició la ejecución del objeto contractual';
 
-      // Segmentos enriquecidos para que el nombre y cédula/NIT queden en MAYÚSCULA y NEGRITA
+      // Segmentos enriquecidos exactamente como en las capturas 3 y 4:
+      // SOLO nombre del contratista/rep. legal, su cédula, razón social de la empresa y NIT van en MAYÚSCULA y NEGRITA.
       const clausulaRichParts = f.tipoPersona === 'juridica'
         ? [
             { text: contratistaUpper, bold: true },
@@ -2670,7 +2688,7 @@
           }
         }
 
-        // Reemplazo enriquecido de la cláusula del contratista (nombre y CC/NIT en mayúscula y negrita)
+        // Reemplazo enriquecido de la cláusula del contratista
         replaceWithRichSegments(xmlDoc, placeholderClausula, clausulaRichParts);
         replacePreservingFormatting(xmlDoc, textReplacements);
 
@@ -2697,7 +2715,7 @@
               });
             }
 
-            // Tabla de especificaciones contractuales
+            // Tabla de especificaciones contractuales (VALOR INICIAL, VALOR ADICIÓN y VALOR TOTAL alineados a la IZQUIERDA)
             else if (tblText.includes('PLAZO INICIAL') && tblText.includes('OBJETO')) {
               let rowProrroga = null;
               let rowSuspension = null;
@@ -2707,17 +2725,19 @@
                 if (cells.length < 2) return;
                 const c0 = cells[0].textContent.trim().toUpperCase();
 
-                if (c0.startsWith('OBJETO')) setCellText(cells[1], f.objeto || '');
-                else if (c0.startsWith('PLAZO INICIAL')) setCellText(cells[1], pIni ? `${pIni} días` : '');
+                if (c0.startsWith('OBJETO')) setCellText(cells[1], f.objeto || '', { align: 'left' });
+                else if (c0.startsWith('PLAZO INICIAL')) setCellText(cells[1], pIni ? `${pIni} días` : '', { align: 'left' });
                 else if (c0.startsWith('PRÓRROGA')) rowProrroga = tr;
                 else if (c0.startsWith('SUSPENSIÓN')) rowSuspension = tr;
-                else if (c0.startsWith('PLAZO TOTAL')) setCellText(cells[1], pTot ? `${pTot} días` : '');
-                else if (c0.startsWith('FECHA DE INICIO')) setCellText(cells[1], formatDateShort(f.fechaInicio));
-                else if (c0.startsWith('FECHA DE TERMINACIÓN')) setCellText(cells[1], formatDateShort(f.fechaTerminacion));
-                else if (c0.startsWith('VALOR ADICIÓN')) setCellText(cells[1], fmt(vAdi));
+                else if (c0.startsWith('PLAZO TOTAL')) setCellText(cells[1], pTot ? `${pTot} días` : '', { align: 'left' });
+                else if (c0.startsWith('FECHA DE INICIO')) setCellText(cells[1], formatDateShort(f.fechaInicio), { align: 'left' });
+                else if (c0.startsWith('FECHA DE TERMINACIÓN')) setCellText(cells[1], formatDateShort(f.fechaTerminacion), { align: 'left' });
+                else if (c0.startsWith('VALOR INICIAL')) setCellText(cells[1], fmt(vIni), { align: 'left', bold: true });
+                else if (c0.startsWith('VALOR ADICIÓN')) setCellText(cells[1], fmt(vAdi), { align: 'left', bold: true });
+                else if (c0.startsWith('VALOR TOTAL')) setCellText(cells[1], fmt(vTot), { align: 'left', bold: true });
                 else if (c0.startsWith('INTERVENTOR/SUPERVISOR')) {
-                  setCellText(cells[0], `${f.rolSupervision.toUpperCase()}:`);
-                  setCellText(cells[1], supervisorUpper, { bold: true });
+                  setCellText(cells[0], `${f.rolSupervision.toUpperCase()}:`, { align: 'left' });
+                  setCellText(cells[1], supervisorUpper, { align: 'left', bold: true });
                 }
               });
 
@@ -2725,14 +2745,14 @@
                 if (prorrogasAct.length <= 1) {
                   const cells = Array.from(rowProrroga.getElementsByTagNameNS(ns, 'tc'));
                   setCellTwoLines(cells[0], 'PRÓRROGA No. 1', '(en días calendario)');
-                  setCellText(cells[1], prorrogasAct.length === 1 ? `${prorrogasAct[0]} días` : 'No Aplica');
+                  setCellText(cells[1], prorrogasAct.length === 1 ? `${prorrogasAct[0]} días` : 'No Aplica', { align: 'left' });
                 } else {
                   let lastRef = rowProrroga;
                   prorrogasAct.forEach((dias, idx) => {
                     const targetRow = idx === 0 ? rowProrroga : rowProrroga.cloneNode(true);
                     const cells = Array.from(targetRow.getElementsByTagNameNS(ns, 'tc'));
                     setCellTwoLines(cells[0], `PRÓRROGA No. ${idx + 1}`, '(en días calendario)');
-                    setCellText(cells[1], `${dias} días`);
+                    setCellText(cells[1], `${dias} días`, { align: 'left' });
                     if (idx > 0) {
                       lastRef.parentNode.insertBefore(targetRow, lastRef.nextSibling);
                       lastRef = targetRow;
@@ -2745,14 +2765,14 @@
                 if (suspensionesAct.length === 0) {
                   const cells = Array.from(rowSuspension.getElementsByTagNameNS(ns, 'tc'));
                   setCellTwoLines(cells[0], 'SUSPENSIÓN No. 1', '(en días calendario)');
-                  setCellText(cells[1], 'No Aplica');
+                  setCellText(cells[1], 'No Aplica', { align: 'left' });
                 } else {
                   let lastRef = rowSuspension;
                   suspensionesAct.forEach((sus, idx) => {
                     const mainRow = idx === 0 ? rowSuspension : rowSuspension.cloneNode(true);
                     const mainCells = Array.from(mainRow.getElementsByTagNameNS(ns, 'tc'));
                     setCellTwoLines(mainCells[0], `SUSPENSIÓN No. ${idx + 1}`, '(en días calendario)');
-                    setCellText(mainCells[1], `${sus.dias} días`);
+                    setCellText(mainCells[1], `${sus.dias} días`, { align: 'left' });
                     if (idx > 0) {
                       lastRef.parentNode.insertBefore(mainRow, lastRef.nextSibling);
                       lastRef = mainRow;
@@ -2763,14 +2783,14 @@
                     const rowInicioSus = rowSuspension.cloneNode(true);
                     const cellsIni = Array.from(rowInicioSus.getElementsByTagNameNS(ns, 'tc'));
                     setCellTwoLines(cellsIni[0], `INICIO SUSPENSIÓN${sufijo}`, '(en días calendario)');
-                    setCellText(cellsIni[1], formatDateShort(sus.inicio));
+                    setCellText(cellsIni[1], formatDateShort(sus.inicio), { align: 'left' });
                     lastRef.parentNode.insertBefore(rowInicioSus, lastRef.nextSibling);
                     lastRef = rowInicioSus;
 
                     const rowFinSus = rowSuspension.cloneNode(true);
                     const cellsFin = Array.from(rowFinSus.getElementsByTagNameNS(ns, 'tc'));
                     setCellTwoLines(cellsFin[0], `FIN SUSPENSIÓN${sufijo}`, '(en días calendario)');
-                    setCellText(cellsFin[1], formatDateShort(sus.fin));
+                    setCellText(cellsFin[1], formatDateShort(sus.fin), { align: 'left' });
                     lastRef.parentNode.insertBefore(rowFinSus, lastRef.nextSibling);
                     lastRef = rowFinSus;
                   });
@@ -2806,7 +2826,6 @@
                 if (!cells.length) return;
                 const c0 = cells[0].textContent.trim().toUpperCase();
 
-                // Alinear al centro la cabecera BALANCE GENERAL y las cifras de la columna de balance
                 if (c0.includes('BALANCE GENERAL')) {
                   setCellText(cells[0], cells[0].textContent.trim(), { align: 'center', bold: true });
                 }
