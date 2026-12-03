@@ -168,7 +168,7 @@
               <div class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80 flex items-center gap-2.5">
                 <span class="px-2 py-1 rounded-md bg-[#1c2838] text-[#b4dc5e] font-extrabold text-[11px] shrink-0">OFS</span>
                 <div>
-                  <div class="font-bold text-slate-900">Orden Vig. Futura</div>
+                  <div class="font-bold text-slate-900">Vigencia Futura</div>
                   <div class="text-[11px] text-slate-500">Natural o Jurídica</div>
                 </div>
               </div>
@@ -295,9 +295,9 @@
       </div>
       <div class="text-xs text-slate-600 space-y-2 leading-relaxed">
         <p><strong>1. Empresa 2018 vs. 2068:</strong> Si eliges Empresa <strong>2068</strong>, el sistema antepone automáticamente <strong>UGI</strong> antes de la sigla en todo el documento (ej. <em>UGI OPS No. 5 de 2026</em>).</p>
-        <p><strong>2. Ordenamiento automático de pagos ORPA:</strong> Puedes ingresar los pagos en cualquier orden. El sistema los ordena automáticamente por fecha cronológica (del más antiguo al más reciente) al generar el documento y también tienes el botón <strong>"📅 Ordenar por fecha"</strong>.</p>
-        <p><strong>3. Cálculo automático de plazos:</strong> Al elegir Fecha Inicio y Fecha Terminación se calcula el Plazo Inicial. Si agregas prórrogas y los días no cuadran, verás una alerta con la fecha sugerida para actualizarla con un clic.</p>
-        <p><strong>4. Borradores guardados:</strong> Solo se guarda un borrador cuando empiezas a escribir información en el contrato. Al entrar desde <strong>"Borradores guardados"</strong> se abre directamente el formulario del acta en el punto exacto donde lo dejaste.</p>
+        <p><strong>2. Suspensiones con fechas:</strong> Al registrar días de suspensión puedes indicar su <strong>Inicio Suspensión</strong> y <strong>Fin Suspensión</strong>; en el Word se insertarán automáticamente las dos filas adicionales debajo de la suspensión.</p>
+        <p><strong>3. Ordenamiento automático de pagos ORPA:</strong> Puedes ingresar los pagos en cualquier orden. El sistema los ordena automáticamente por fecha cronológica (del más antiguo al más reciente) al generar el documento.</p>
+        <p><strong>4. Cálculo automático de plazos:</strong> Al elegir Fecha Inicio y Fecha Terminación se calcula el Plazo Inicial. Si agregas prórrogas o suspensiones y los días no cuadran, verás una alerta con la fecha sugerida para actualizarla con un clic.</p>
       </div>
       <div class="text-right pt-2">
         <button onclick="toggleModal(false)" class="px-4 py-2 rounded-lg unal-navy text-white text-xs font-bold">Entendido</button>
@@ -307,8 +307,8 @@
 
   <script>
     const GITHUB_BASE = '.';
-    const DRAFTS_STORAGE_KEY = 'unal_actas_liquidacion_drafts_v6';
-    const ACTIVE_DRAFT_KEY = 'unal_actas_liquidacion_active_id_v6';
+    const DRAFTS_STORAGE_KEY = 'unal_actas_liquidacion_drafts_v7';
+    const ACTIVE_DRAFT_KEY = 'unal_actas_liquidacion_active_id_v7';
     const MAX_ORPA_ROWS = 11;
     const MAX_GARANTIA_ROWS = 7;
 
@@ -410,7 +410,7 @@
       { code: 'ODO', label: 'ODO - Obra', docName: 'OBRA' },
       { code: 'OOF', label: 'OOF - Obra Vigencia Futura', docName: 'OBRA VIGENCIA FUTURA' },
       { code: 'OFO', label: 'OFO - Consultoría Vig. Futura', docName: 'CONSULTORÍA VIGENCIA FUTURA' },
-      { code: 'OFS', label: 'OFS - Orden Vig. Futura', docName: 'ORDEN CONTRACTUAL VIGENCIA FUTURA' },
+      { code: 'OFS', label: 'OFS - Vigencia Futura', docName: 'VIGENCIA FUTURA' },
       { code: 'OSF', label: 'OSF - Prestación de Servicios Futura', docName: 'PRESTACIÓN DE SERVICIOS FUTURA' }
     ];
 
@@ -420,6 +420,26 @@
       const mm = String(hoy.getMonth() + 1).padStart(2, '0');
       const dd = String(hoy.getDate()).padStart(2, '0');
       return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function normalizeSuspensiones(list) {
+      if (!Array.isArray(list) || list.length === 0) {
+        return [{ dias: '', inicio: '', fin: '' }];
+      }
+      return list.map(item => {
+        if (item && typeof item === 'object') {
+          return {
+            dias: item.dias !== undefined ? String(item.dias) : '',
+            inicio: item.inicio || '',
+            fin: item.fin || ''
+          };
+        }
+        return { dias: item !== undefined && item !== null ? String(item) : '', inicio: '', fin: '' };
+      });
+    }
+
+    function getSuspensionDaysSum(list) {
+      return normalizeSuspensiones(list).reduce((acc, s) => acc + (Number(s.dias) || 0), 0);
     }
 
     const initialForm = () => ({
@@ -441,7 +461,7 @@
       objeto: '',
       plazoInicial: '',
       prorrogas: [''],
-      suspensiones: [''],
+      suspensiones: [{ dias: '', inicio: '', fin: '' }],
       fechaInicio: '',
       fechaTerminacion: '',
       valorInicial: 0,
@@ -475,6 +495,7 @@
       if (!f) return false;
       const hasPagos = Array.isArray(f.pagos) && f.pagos.some(p => (p.orpa && p.orpa.trim()) || p.fecha || Number(p.valor) > 0);
       const hasConsiderandos = Array.isArray(f.considerandosExtra) && f.considerandosExtra.some(c => c && c.trim());
+      const hasSuspensiones = normalizeSuspensiones(f.suspensiones).some(s => Number(s.dias) > 0 || s.inicio || s.fin);
       return Boolean(
         (f.numero && f.numero.trim()) ||
         (f.contratista && f.contratista.trim()) ||
@@ -496,7 +517,8 @@
         (f.motivoAnticipada && f.motivoAnticipada.trim()) ||
         (f.motivoNoEjecutada && f.motivoNoEjecutada.trim()) ||
         hasPagos ||
-        hasConsiderandos
+        hasConsiderandos ||
+        hasSuspensiones
       );
     }
 
@@ -556,13 +578,15 @@
       if (activeId && drafts[activeId]) {
         const saved = JSON.parse(JSON.stringify(drafts[activeId]));
         const base = initialState();
+        const mergedForm = { ...base.form, ...(saved.form || {}) };
+        mergedForm.suspensiones = normalizeSuspensiones(mergedForm.suspensiones);
         return {
           ...base,
           ...saved,
           viewMode: 'wizard',
           draftId: activeId,
           validationErrors: [],
-          form: { ...base.form, ...(saved.form || {}) }
+          form: mergedForm
         };
       }
       const ids = Object.keys(drafts);
@@ -571,13 +595,15 @@
         setActiveDraftStorage(lastId);
         const saved = JSON.parse(JSON.stringify(drafts[lastId]));
         const base = initialState();
+        const mergedForm = { ...base.form, ...(saved.form || {}) };
+        mergedForm.suspensiones = normalizeSuspensiones(mergedForm.suspensiones);
         return {
           ...base,
           ...saved,
           viewMode: 'wizard',
           draftId: lastId,
           validationErrors: [],
-          form: { ...base.form, ...(saved.form || {}) }
+          form: mergedForm
         };
       }
       return initialState();
@@ -869,7 +895,7 @@
       if (f.fechaInicio && f.fechaTerminacion) {
         const diasCalendario = diffDaysInclusive(f.fechaInicio, f.fechaTerminacion);
         const pPro = f.prorrogas.reduce((a, b) => a + (Number(b) || 0), 0);
-        const pSus = f.suspensiones.reduce((a, b) => a + (Number(b) || 0), 0);
+        const pSus = getSuspensionDaysSum(f.suspensiones);
         if (diasCalendario > 0 && ((pPro === 0 && pSus === 0) || !f.plazoInicial)) {
           f.plazoInicial = String(diasCalendario);
           const inpPlazo = document.getElementById('inp-plazo-inicial');
@@ -901,9 +927,10 @@
       const badge = document.getElementById('orden-preview-badge');
       if (!badge) return;
       const f = state.form;
+      const siglaObj = SIGLAS_CATALOG.find(s => s.code === f.sigla) || SIGLAS_CATALOG[0];
       const siglaPrefixed = getFormattedSigla();
       const numClean = getCleanOrderNumber() || '___';
-      badge.innerHTML = `Vista previa en documento: <strong>${escHtml(siglaPrefixed)} No. ${escHtml(numClean)} de ${escHtml(f.anio || '2026')}</strong>`;
+      badge.innerHTML = `Vista previa en documento: <strong>ORDEN CONTRACTUAL DE ${escHtml(siglaObj.docName)} ${escHtml(siglaPrefixed)} No. ${escHtml(numClean)} de ${escHtml(f.anio || '2026')}</strong>`;
       updateExcepcionWarning();
     }
 
@@ -954,6 +981,8 @@
       if (!drafts[draftId]) return;
       const base = initialState();
       const target = JSON.parse(JSON.stringify(drafts[draftId]));
+      const mergedForm = { ...base.form, ...(target.form || {}) };
+      mergedForm.suspensiones = normalizeSuspensiones(mergedForm.suspensiones);
 
       state = {
         ...base,
@@ -965,7 +994,7 @@
         history: Array.isArray(target.history) ? target.history : [],
         breadcrumbs: Array.isArray(target.breadcrumbs) ? target.breadcrumbs : [],
         validationErrors: [],
-        form: { ...base.form, ...(target.form || {}) }
+        form: mergedForm
       };
 
       setActiveDraftStorage(draftId);
@@ -983,13 +1012,15 @@
           const nextId = remainingIds[remainingIds.length - 1];
           const base = initialState();
           const target = JSON.parse(JSON.stringify(drafts[nextId]));
+          const mergedForm = { ...base.form, ...(target.form || {}) };
+          mergedForm.suspensiones = normalizeSuspensiones(mergedForm.suspensiones);
           state = {
             ...base,
             ...target,
             viewMode: 'drafts',
             draftId: nextId,
             validationErrors: [],
-            form: { ...base.form, ...(target.form || {}) }
+            form: mergedForm
           };
           setActiveDraftStorage(nextId);
         } else {
@@ -1118,7 +1149,7 @@
         const diasReales = diffDaysInclusive(f.fechaInicio, f.fechaTerminacion);
         const pIni = Number(f.plazoInicial) || 0;
         const pPro = f.prorrogas.reduce((a, b) => a + (Number(b) || 0), 0);
-        const pSus = f.suspensiones.reduce((a, b) => a + (Number(b) || 0), 0);
+        const pSus = getSuspensionDaysSum(f.suspensiones);
         const pTot = pIni + pPro + pSus;
 
         if (diasReales <= 0) {
@@ -1128,6 +1159,12 @@
           errs.push(`Desfase en plazos y fechas: Entre el ${formatDateShort(f.fechaInicio)} y el ${formatDateShort(f.fechaTerminacion)} hay ${diasReales} días calendario, pero el Plazo Total (Inicial + Prórrogas + Suspensiones) suma ${pTot} días (fecha esperada: ${formatDateShort(fechaSug)}).`);
         }
       }
+
+      normalizeSuspensiones(f.suspensiones).forEach((s, idx) => {
+        if (Number(s.dias) > 0 && (!s.inicio || !s.fin)) {
+          errs.push(`En la Suspensión No. ${idx + 1} (${s.dias} días) falta diligenciar la fecha de Inicio Suspensión y/o Fin Suspensión.`);
+        }
+      });
 
       if (!f.valorInicial || Number(f.valorInicial) <= 0) errs.push('Falta el Valor Inicial (debe ser mayor a $0).');
 
@@ -1360,10 +1397,12 @@
     function renderFormView(container) {
       const tpl = TEMPLATES[state.selectedTemplateKey];
       const f = state.form;
+      f.suspensiones = normalizeSuspensiones(f.suspensiones);
       const esNuevaDecana = !f.fechaFirma || f.fechaFirma >= '2026-10-01';
       const decanaNombre = esNuevaDecana ? 'LIBIA DENISE CANGREJO ALJURE' : 'SONIA ESPERANZA MONROY VARELA';
       const sobranPagos = Math.max(0, f.pagos.length - MAX_ORPA_ROWS);
       const sobranGarantias = f.tienePolizas ? Math.max(0, f.garantias.length - MAX_GARANTIA_ROWS) : 0;
+      const siglaObj = SIGLAS_CATALOG.find(s => s.code === f.sigla) || SIGLAS_CATALOG[0];
       const siglaPrefixed = getFormattedSigla();
       const numClean = getCleanOrderNumber() || '___';
 
@@ -1474,7 +1513,7 @@
 
                 <!-- INDICADOR VISUAL DE IDENTIFICACIÓN DE LA ORDEN -->
                 <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200/80 rounded-lg px-3.5 py-2 text-xs text-slate-600">
-                  <span id="orden-preview-badge">Vista previa en documento: <strong>${escHtml(siglaPrefixed)} No. ${escHtml(numClean)} de ${escHtml(f.anio || '2026')}</strong></span>
+                  <span id="orden-preview-badge">Vista previa en documento: <strong>ORDEN CONTRACTUAL DE ${escHtml(siglaObj.docName)} ${escHtml(siglaPrefixed)} No. ${escHtml(numClean)} de ${escHtml(f.anio || '2026')}</strong></span>
                   <button type="button" onclick="toggleInfographicModal(true)" class="text-[11px] font-bold text-[#4d661b] hover:underline cursor-pointer">
                     📋 Ver reglas por tipo de orden
                   </button>
@@ -1588,8 +1627,8 @@
                 <div id="plazo-mismatch-alert" class="hidden"></div>
 
                 <!-- PRÓRROGAS Y SUSPENSIONES -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div class="border border-slate-200 rounded-xl p-3.5 space-y-2">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+                  <div class="lg:col-span-5 border border-slate-200 rounded-xl p-3.5 space-y-2">
                     <div class="flex items-center justify-between">
                       <span class="text-xs font-bold text-slate-700">Prórrogas (en días calendario)</span>
                       <button type="button" onclick="addArr('prorrogas')" class="text-xs font-bold text-[#5a7622] hover:underline">+ Agregar otra prórroga</button>
@@ -1603,16 +1642,31 @@
                     `).join('')}
                   </div>
 
-                  <div class="border border-slate-200 rounded-xl p-3.5 space-y-2">
+                  <div class="lg:col-span-7 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
                     <div class="flex items-center justify-between">
-                      <span class="text-xs font-bold text-slate-700">Suspensiones (en días calendario)</span>
-                      <button type="button" onclick="addArr('suspensiones')" class="text-xs font-bold text-[#5a7622] hover:underline">+ Agregar otra suspensión</button>
+                      <span class="text-xs font-bold text-slate-700">Suspensiones (en días calendario + fechas)</span>
+                      <button type="button" onclick="addSuspension()" class="text-xs font-bold text-[#5a7622] hover:underline">+ Agregar otra suspensión</button>
                     </div>
                     ${f.suspensiones.map((s, idx) => `
-                      <div class="flex items-center gap-2">
-                        <span class="text-xs text-slate-500 w-24">Suspensión No. ${idx+1}:</span>
-                        <input type="number" value="${escAttr(s)}" placeholder="0 o No Aplica" oninput="updateArrNoJump('suspensiones', ${idx}, this.value)" class="flex-1 border border-slate-300 rounded-lg px-3 py-1.5 text-xs">
-                        ${idx > 0 ? `<button type="button" onclick="removeArr('suspensiones', ${idx})" class="text-xs text-red-600 font-bold px-1.5">✕</button>` : ''}
+                      <div class="bg-slate-50 border border-slate-200/80 rounded-lg p-2.5 space-y-2">
+                        <div class="flex items-center justify-between">
+                          <span class="text-[11px] font-bold text-slate-700">Suspensión No. ${idx+1}</span>
+                          ${idx > 0 ? `<button type="button" onclick="removeSuspension(${idx})" class="text-xs text-red-600 font-bold px-1.5">✕ Quitar</button>` : ''}
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <div>
+                            <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Días calendario</label>
+                            <input id="inp-sus-dias-${idx}" type="number" value="${escAttr(s.dias)}" placeholder="0 o No Aplica" oninput="updateSuspensionField(${idx}, 'dias', this.value)" class="w-full border border-slate-300 bg-white rounded-lg px-2.5 py-1.5 text-xs">
+                          </div>
+                          <div>
+                            <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Inicio Suspensión</label>
+                            <input id="inp-sus-inicio-${idx}" type="date" value="${escAttr(s.inicio)}" onchange="updateSuspensionField(${idx}, 'inicio', this.value)" oninput="updateSuspensionField(${idx}, 'inicio', this.value)" class="w-full border border-slate-300 bg-white rounded-lg px-2 py-1.5 text-xs">
+                          </div>
+                          <div>
+                            <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Fin Suspensión</label>
+                            <input id="inp-sus-fin-${idx}" type="date" value="${escAttr(s.fin)}" onchange="updateSuspensionField(${idx}, 'fin', this.value)" oninput="updateSuspensionField(${idx}, 'fin', this.value)" class="w-full border border-slate-300 bg-white rounded-lg px-2 py-1.5 text-xs">
+                          </div>
+                        </div>
                       </div>
                     `).join('')}
                   </div>
@@ -1876,6 +1930,45 @@
     }
     function addArr(key) { state.form[key].push(''); saveStateToStorage(); render(); }
     function removeArr(key, idx) { state.form[key].splice(idx, 1); saveStateToStorage(); render(); }
+
+    function addSuspension() {
+      state.form.suspensiones = normalizeSuspensiones(state.form.suspensiones);
+      state.form.suspensiones.push({ dias: '', inicio: '', fin: '' });
+      saveStateToStorage();
+      render();
+    }
+    function removeSuspension(idx) {
+      state.form.suspensiones = normalizeSuspensiones(state.form.suspensiones);
+      state.form.suspensiones.splice(idx, 1);
+      saveStateToStorage();
+      render();
+    }
+    function updateSuspensionField(idx, field, val) {
+      state.form.suspensiones = normalizeSuspensiones(state.form.suspensiones);
+      const item = state.form.suspensiones[idx];
+      if (!item) return;
+      item[field] = val;
+
+      if ((field === 'inicio' || field === 'fin') && item.inicio && item.fin) {
+        const diasCalc = diffDaysInclusive(item.inicio, item.fin);
+        if (diasCalc > 0) {
+          item.dias = String(diasCalc);
+          const inpDias = document.getElementById(`inp-sus-dias-${idx}`);
+          if (inpDias) inpDias.value = item.dias;
+        }
+      } else if (field === 'dias' && Number(item.dias) > 0 && item.inicio && !item.fin) {
+        const finCalc = addDaysToIso(item.inicio, Number(item.dias));
+        if (finCalc) {
+          item.fin = finCalc;
+          const inpFin = document.getElementById(`inp-sus-fin-${idx}`);
+          if (inpFin) inpFin.value = finCalc;
+        }
+      }
+
+      saveStateToStorage();
+      calcAll();
+    }
+
     function addGar() { state.form.garantias.push({ tipo: 'Inicial', numero: '', amparos: '', valor: 0, inicio: '', fin: '', aprobacion: '' }); saveStateToStorage(); render(); }
     function removeGar(idx) { state.form.garantias.splice(idx, 1); saveStateToStorage(); render(); }
     function updateGar(idx, k, v) { state.form.garantias[idx][k] = v; saveStateToStorage(); }
@@ -1891,7 +1984,7 @@
       const tpl = TEMPLATES[state.selectedTemplateKey];
       const pIni = Number(f.plazoInicial) || 0;
       const pPro = f.prorrogas.reduce((a, b) => a + (Number(b) || 0), 0);
-      const pSus = f.suspensiones.reduce((a, b) => a + (Number(b) || 0), 0);
+      const pSus = getSuspensionDaysSum(f.suspensiones);
       const pTot = pIni + pPro + pSus;
       const elPlazo = document.getElementById('disp-plazo-total');
       if (elPlazo) elPlazo.value = pTot ? `${pTot} días` : '';
@@ -2139,8 +2232,8 @@
 
       const pIni = Number(f.plazoInicial) || 0;
       const prorrogasAct = f.prorrogas.filter(x => Number(x) > 0);
-      const suspensionesAct = f.suspensiones.filter(x => Number(x) > 0);
-      const pTot = pIni + prorrogasAct.reduce((a,b)=>a+Number(b),0) + suspensionesAct.reduce((a,b)=>a+Number(b),0);
+      const suspensionesAct = normalizeSuspensiones(f.suspensiones).filter(x => Number(x.dias) > 0);
+      const pTot = pIni + prorrogasAct.reduce((a,b)=>a+Number(b),0) + suspensionesAct.reduce((a,b)=>a+Number(b.dias),0);
 
       const vIni = Number(f.valorInicial) || 0;
       const vAdi = Number(f.valorAdicion) || 0;
@@ -2344,28 +2437,52 @@
                   setCellTwoLines(cells[0], 'PRÓRROGA No. 1', '(en días calendario)');
                   setCellText(cells[1], prorrogasAct.length === 1 ? `${prorrogasAct[0]} días` : 'No Aplica');
                 } else {
+                  let lastRef = rowProrroga;
                   prorrogasAct.forEach((dias, idx) => {
                     const targetRow = idx === 0 ? rowProrroga : rowProrroga.cloneNode(true);
                     const cells = Array.from(targetRow.getElementsByTagNameNS(ns, 'tc'));
                     setCellTwoLines(cells[0], `PRÓRROGA No. ${idx + 1}`, '(en días calendario)');
                     setCellText(cells[1], `${dias} días`);
-                    if (idx > 0) rowProrroga.parentNode.insertBefore(targetRow, rowProrroga.nextSibling);
+                    if (idx > 0) {
+                      lastRef.parentNode.insertBefore(targetRow, lastRef.nextSibling);
+                      lastRef = targetRow;
+                    }
                   });
                 }
               }
 
               if (rowSuspension) {
-                if (suspensionesAct.length <= 1) {
+                if (suspensionesAct.length === 0) {
                   const cells = Array.from(rowSuspension.getElementsByTagNameNS(ns, 'tc'));
                   setCellTwoLines(cells[0], 'SUSPENSIÓN No. 1', '(en días calendario)');
-                  setCellText(cells[1], suspensionesAct.length === 1 ? `${suspensionesAct[0]} días` : 'No Aplica');
+                  setCellText(cells[1], 'No Aplica');
                 } else {
-                  suspensionesAct.forEach((dias, idx) => {
-                    const targetRow = idx === 0 ? rowSuspension : rowSuspension.cloneNode(true);
-                    const cells = Array.from(targetRow.getElementsByTagNameNS(ns, 'tc'));
-                    setCellTwoLines(cells[0], `SUSPENSIÓN No. ${idx + 1}`, '(en días calendario)');
-                    setCellText(cells[1], `${dias} días`);
-                    if (idx > 0) rowSuspension.parentNode.insertBefore(targetRow, rowSuspension.nextSibling);
+                  let lastRef = rowSuspension;
+                  suspensionesAct.forEach((sus, idx) => {
+                    const mainRow = idx === 0 ? rowSuspension : rowSuspension.cloneNode(true);
+                    const mainCells = Array.from(mainRow.getElementsByTagNameNS(ns, 'tc'));
+                    setCellTwoLines(mainCells[0], `SUSPENSIÓN No. ${idx + 1}`, '(en días calendario)');
+                    setCellText(mainCells[1], `${sus.dias} días`);
+                    if (idx > 0) {
+                      lastRef.parentNode.insertBefore(mainRow, lastRef.nextSibling);
+                      lastRef = mainRow;
+                    }
+
+                    const sufijo = suspensionesAct.length > 1 ? ` No. ${idx + 1}` : '';
+
+                    const rowInicioSus = rowSuspension.cloneNode(true);
+                    const cellsIni = Array.from(rowInicioSus.getElementsByTagNameNS(ns, 'tc'));
+                    setCellTwoLines(cellsIni[0], `INICIO SUSPENSIÓN${sufijo}`, '(en días calendario)');
+                    setCellText(cellsIni[1], formatDateShort(sus.inicio));
+                    lastRef.parentNode.insertBefore(rowInicioSus, lastRef.nextSibling);
+                    lastRef = rowInicioSus;
+
+                    const rowFinSus = rowSuspension.cloneNode(true);
+                    const cellsFin = Array.from(rowFinSus.getElementsByTagNameNS(ns, 'tc'));
+                    setCellTwoLines(cellsFin[0], `FIN SUSPENSIÓN${sufijo}`, '(en días calendario)');
+                    setCellText(cellsFin[1], formatDateShort(sus.fin));
+                    lastRef.parentNode.insertBefore(rowFinSus, lastRef.nextSibling);
+                    lastRef = rowFinSus;
                   });
                 }
               }
