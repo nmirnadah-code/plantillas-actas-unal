@@ -2502,35 +2502,41 @@
       );
       if (polizaIdx === -1) return;
 
-      // Revisar desde el párrafo de garantías hasta 4 elementos después (incluyendo tabla y siguiente numeral)
       const start = Math.max(0, polizaIdx - 1);
-      const end = Math.min(children.length - 1, polizaIdx + 4);
+      const end = Math.min(children.length - 1, polizaIdx + 8);
 
       for (let i = start; i <= end; i++) {
         const node = children[i];
         if (!node || !node.getElementsByTagNameNS) continue;
 
-        // Quitar pageBreakBefore
+        // 1. Quitar saltos de página antes y saltos manuales (<w:br w:type="page"/>)
         Array.from(node.getElementsByTagNameNS(ns, 'pageBreakBefore')).forEach(el => {
           if (el.parentNode) el.parentNode.removeChild(el);
         });
-
-        // Quitar saltos de página explícitos <w:br w:type="page"/>
         Array.from(node.getElementsByTagNameNS(ns, 'br')).forEach(br => {
           if (br.getAttribute('w:type') === 'page' && br.parentNode) {
             br.parentNode.removeChild(br);
           }
         });
 
-        // Quitar keepNext en la tabla de garantías para que no fuerce salto de bloque gigante
-        if (node.localName === 'tbl') {
-          Array.from(node.getElementsByTagNameNS(ns, 'keepNext')).forEach(el => {
-            if (el.parentNode) el.parentNode.removeChild(el);
-          });
+        // 2. Quitar keepNext en los párrafos (incluyendo el numeral "3. El estado financiero...") y en tablas
+        // para que Word no empuje el numeral 3 hacia la página 3 detrás de la tabla de Balance Financiero
+        Array.from(node.getElementsByTagNameNS(ns, 'keepNext')).forEach(el => {
+          if (el.parentNode) el.parentNode.removeChild(el);
+        });
+
+        // 3. Si es la tabla de pólizas, eliminar filas vacías sobrantes para compactar espacio
+        if (node.localName === 'tbl' && node.textContent.toUpperCase().includes('VIGENCIA DE LOS AMPAROS')) {
+          const rows = Array.from(node.getElementsByTagNameNS(ns, 'tr'));
+          for (let r = rows.length - 1; r >= 2; r--) {
+            const rowTxt = rows[r].textContent.trim();
+            if (!rowTxt && rows[r].parentNode) {
+              rows[r].parentNode.removeChild(rows[r]);
+            }
+          }
         }
       }
     }
-
     // Mantiene el último acuerdo (ej. QUINTO) junto con el párrafo de constancia y la tabla de firmas sin romper filas
     function keepLastAcuerdoWithSignatures(xmlDoc) {
       const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
