@@ -2336,7 +2336,6 @@
       });
     }
 
-    // Reconstruye el párrafo introductorio ("Entre los suscritos...") dejando en negrita únicamente los nombres, cédulas, NIT y denominaciones de parte
     function normalizeIntroductoryParagraphFormatting(xmlDoc, f, decana, ccDecana) {
       const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
       const paragraphs = Array.from(xmlDoc.getElementsByTagNameNS(ns, 'p'));
@@ -2360,7 +2359,6 @@
         denomContratista
       ].filter(v => v && v !== '___' && v !== 'NIT ___');
 
-      // Ordenar de más largo a más corto para evitar coincidencias parciales
       boldTargets.sort((a, b) => b.length - a.length);
 
       paragraphs.forEach(p => {
@@ -2369,16 +2367,13 @@
         const fullTxt = runs.map(r => r.textContent).join('');
         if (!fullTxt.includes('Entre los suscritos')) return;
 
-        // Obtener rPr base sin negrita
         const sampleRPr = runs[0].getElementsByTagNameNS(ns, 'rPr')[0];
         const baseRPr = sampleRPr ? sampleRPr.cloneNode(true) : xmlDoc.createElementNS(ns, 'w:rPr');
         Array.from(baseRPr.getElementsByTagNameNS(ns, 'b')).forEach(n => baseRPr.removeChild(n));
         Array.from(baseRPr.getElementsByTagNameNS(ns, 'bCs')).forEach(n => baseRPr.removeChild(n));
 
-        // Limpiar runs existentes
         runs.forEach(r => { if (r.parentNode === p) p.removeChild(r); });
 
-        // Tokenizar el texto marcando únicamente los boldTargets en negrita
         let remaining = fullTxt;
         while (remaining.length > 0) {
           let earliestIdx = -1;
@@ -2454,7 +2449,6 @@
         const runs = Array.from(p.getElementsByTagNameNS(ns, 'r'));
         if (!runs.length) return;
 
-        // 1. Poner en negrita PRIMERO, SEGUNDO, TERCERO, etc.
         const fullTxt = runs.map(r => r.textContent).join('');
         const matchOrd = fullTxt.match(ordinalRegex);
         if (matchOrd) {
@@ -2468,7 +2462,6 @@
           });
         }
 
-        // 2. Concordancia de género femenino (LA CONTRATISTA / la contratista) fuera de las firmas
         if (isNaturalFem && !inSignatureTable) {
           runs.forEach(r => {
             const ts = Array.from(r.getElementsByTagNameNS(ns, 't'));
@@ -2490,54 +2483,69 @@
       });
     }
 
-    // Evita salto de página innecesario en la sección de garantías/pólizas cuando está habilitada
+    // Evita salto de página innecesario después del cuadro de garantías/pólizas
     function removePolizaPageBreaks(xmlDoc) {
       const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
       const body = xmlDoc.getElementsByTagNameNS(ns, 'body')[0];
       if (!body) return;
 
       const children = Array.from(body.childNodes);
-      const polizaIdx = children.findIndex(n =>
-        n.localName === 'p' && n.textContent.toUpperCase().includes('ESTUVO AMPARADA(O) POR LA(S) GARANTÍA(S)')
-      );
-      if (polizaIdx === -1) return;
 
-      const start = Math.max(0, polizaIdx - 1);
-      const end = Math.min(children.length - 1, polizaIdx + 8);
+      children.forEach(node => {
+        if (!node || !node.getElementsByTagNameNS) return;
 
-      for (let i = start; i <= end; i++) {
-        const node = children[i];
-        if (!node || !node.getElementsByTagNameNS) continue;
-
-        // 1. Quitar saltos de página antes y saltos manuales (<w:br w:type="page"/>)
-        Array.from(node.getElementsByTagNameNS(ns, 'pageBreakBefore')).forEach(el => {
-          if (el.parentNode) el.parentNode.removeChild(el);
-        });
-        Array.from(node.getElementsByTagNameNS(ns, 'br')).forEach(br => {
-          if (br.getAttribute('w:type') === 'page' && br.parentNode) {
-            br.parentNode.removeChild(br);
-          }
-        });
-
-        // 2. Quitar keepNext en los párrafos (incluyendo el numeral "3. El estado financiero...") y en tablas
-        // para que Word no empuje el numeral 3 hacia la página 3 detrás de la tabla de Balance Financiero
-        Array.from(node.getElementsByTagNameNS(ns, 'keepNext')).forEach(el => {
-          if (el.parentNode) el.parentNode.removeChild(el);
-        });
-
-        // 3. Si es la tabla de pólizas, eliminar filas vacías sobrantes para compactar espacio
         if (node.localName === 'tbl' && node.textContent.toUpperCase().includes('VIGENCIA DE LOS AMPAROS')) {
           const rows = Array.from(node.getElementsByTagNameNS(ns, 'tr'));
           for (let r = rows.length - 1; r >= 2; r--) {
-            const rowTxt = rows[r].textContent.trim();
-            if (!rowTxt && rows[r].parentNode) {
+            if (!rows[r].textContent.trim() && rows[r].parentNode) {
               rows[r].parentNode.removeChild(rows[r]);
+            }
+          }
+          Array.from(node.getElementsByTagNameNS(ns, 'keepNext')).forEach(el => {
+            if (el.parentNode) el.parentNode.removeChild(el);
+          });
+        }
+
+        if (node.localName === 'p' && node.textContent.toUpperCase().includes('ESTADO FINANCIERO')) {
+          Array.from(node.getElementsByTagNameNS(ns, 'pageBreakBefore')).forEach(el => el.parentNode.removeChild(el));
+          Array.from(node.getElementsByTagNameNS(ns, 'keepNext')).forEach(el => el.parentNode.removeChild(el));
+          Array.from(node.getElementsByTagNameNS(ns, 'br')).forEach(br => {
+            if (br.getAttribute('w:type') === 'page') br.parentNode.removeChild(br);
+          });
+        }
+
+        if (node.localName === 'tbl' && node.textContent.toUpperCase().includes('BALANCE FINANCIERO')) {
+          Array.from(node.getElementsByTagNameNS(ns, 'pageBreakBefore')).forEach(el => el.parentNode.removeChild(el));
+          Array.from(node.getElementsByTagNameNS(ns, 'keepNext')).forEach(el => el.parentNode.removeChild(el));
+        }
+      });
+
+      const updatedChildren = Array.from(body.childNodes);
+      const tblPolizaIdx = updatedChildren.findIndex(n =>
+        n.localName === 'tbl' && n.textContent.toUpperCase().includes('VIGENCIA DE LOS AMPAROS')
+      );
+      if (tblPolizaIdx !== -1) {
+        let emptyCount = 0;
+        for (let i = tblPolizaIdx + 1; i < updatedChildren.length; i++) {
+          const n = updatedChildren[i];
+          if (n.localName === 'p') {
+            if (!n.textContent.trim()) {
+              emptyCount++;
+              Array.from(n.getElementsByTagNameNS(ns, 'pageBreakBefore')).forEach(el => el.parentNode.removeChild(el));
+              Array.from(n.getElementsByTagNameNS(ns, 'br')).forEach(br => {
+                if (br.getAttribute('w:type') === 'page') br.parentNode.removeChild(br);
+              });
+              if (emptyCount > 1 && n.parentNode) {
+                n.parentNode.removeChild(n);
+              }
+            } else {
+              break;
             }
           }
         }
       }
     }
-    // Mantiene el último acuerdo (ej. QUINTO) junto con el párrafo de constancia y la tabla de firmas sin romper filas
+
     function keepLastAcuerdoWithSignatures(xmlDoc) {
       const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
       const body = xmlDoc.getElementsByTagNameNS(ns, 'body')[0];
@@ -2555,7 +2563,6 @@
 
       const sigTable = children[sigTblIdx];
 
-      // Asegurar que ninguna fila de firmas se parta a la mitad y que las filas de firmas se mantengan juntas
       const sigRows = Array.from(sigTable.getElementsByTagNameNS(ns, 'tr'));
       sigRows.forEach((tr, rIdx) => {
         let trPr = tr.getElementsByTagNameNS(ns, 'trPr')[0];
@@ -2580,7 +2587,6 @@
         }
       });
 
-      // Buscar hacia atrás hasta incluir el último acuerdo (QUINTO / CUARTO / TERCERO) y unirlo con "Para constancia se firma..." y la tabla de firmas
       const ordinalRegex = /^\s*(PRIMERO|SEGUNDO|TERCERO|CUARTO|QUINTO|SEXTO|SÉPTIMO|SEPTIMO|OCTAVO)\s*[\.:-]?/i;
       let startBindIdx = sigTblIdx - 1;
       for (let i = sigTblIdx - 1; i >= 0; i--) {
@@ -2747,8 +2753,6 @@
                 if (tbl.parentNode) tbl.parentNode.removeChild(tbl);
               }
             });
-          } else {
-            removePolizaPageBreaks(xmlDoc);
           }
 
           const extras = f.considerandosExtra
@@ -2821,7 +2825,6 @@
             const tblText = tbl.textContent.toUpperCase();
             const rows = Array.from(tbl.getElementsByTagNameNS(ns, 'tr'));
 
-            // Tabla 1: Encabezado de partes
             if (tblText.includes('CONTRATANTE') && tblText.includes('DEL AÑO')) {
               rows.forEach(tr => {
                 const cells = Array.from(tr.getElementsByTagNameNS(ns, 'tc'));
@@ -2837,7 +2840,6 @@
               });
             }
 
-            // Tabla de especificaciones contractuales (OBJETO justificado)
             else if (tblText.includes('PLAZO INICIAL') && tblText.includes('OBJETO')) {
               let rowProrroga = null;
               let rowSuspension = null;
@@ -2920,7 +2922,6 @@
               }
             }
 
-            // Tabla de Garantías
             else if (tblText.includes('VIGENCIA DE LOS AMPAROS') && f.tienePolizas) {
               let garIdx = 0;
               rows.forEach((tr, rIdx) => {
@@ -2939,7 +2940,6 @@
               });
             }
 
-            // Tabla de Balance Financiero
             else if (tblText.includes('BALANCE FINANCIERO')) {
               let pagoRowIdx = 0;
               const pagosActivos = getSortedActivePagos(f.pagos);
@@ -2985,7 +2985,6 @@
               });
             }
 
-            // Tabla de Firmas
             else if (tblText.includes('DECANA') || tblText.includes('ORDENADORA DEL GASTO') || tblText.includes('SUPERVISOR') || tblText.includes('INTERVENTOR')) {
               rows.forEach(tr => {
                 const cells = Array.from(tr.getElementsByTagNameNS(ns, 'tc'));
@@ -3006,6 +3005,7 @@
 
           applyAcuerdosAndGenderRules(xmlDoc, f);
           normalizeIntroductoryParagraphFormatting(xmlDoc, f, decana, ccDecana);
+          if (f.tienePolizas) removePolizaPageBreaks(xmlDoc);
           keepLastAcuerdoWithSignatures(xmlDoc);
         }
 
