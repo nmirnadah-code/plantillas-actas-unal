@@ -1670,11 +1670,11 @@
                           </div>
                           <div>
                             <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Inicio Suspensión</label>
-                            <input id="inp-sus-inicio-${idx}" type="date" value="${escAttr(s.inicio)}" onchange="updateSuspensionField(${idx}, 'inicio', this.value)" oninput="updateSuspensionField(${idx}, 'inicio', this.value)" class="w-full border border-slate-300 bg-white rounded-lg px-2 py-1.5 text-xs">
+                            <input id="inp-sus-inicio-${idx}" type="date" value="${escAttr(s.inicio)}" onchange="updateSuspensionField(${idx}, 'inicio', this.value)" oninput="updateSuspensionField(${idx}, 'inicio', this.value)" class="w-full border border-slate-300 bg-white rounded-lg px-2.5 py-1.5 text-xs">
                           </div>
                           <div>
                             <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Fin Suspensión</label>
-                            <input id="inp-sus-fin-${idx}" type="date" value="${escAttr(s.fin)}" onchange="updateSuspensionField(${idx}, 'fin', this.value)" oninput="updateSuspensionField(${idx}, 'fin', this.value)" class="w-full border border-slate-300 bg-white rounded-lg px-2 py-1.5 text-xs">
+                            <input id="inp-sus-fin-${idx}" type="date" value="${escAttr(s.fin)}" onchange="updateSuspensionField(${idx}, 'fin', this.value)" oninput="updateSuspensionField(${idx}, 'fin', this.value)" class="w-full border border-slate-300 bg-white rounded-lg px-2.5 py-1.5 text-xs">
                           </div>
                         </div>
                       </div>
@@ -2203,7 +2203,6 @@
       });
     }
 
-    // Reemplazo con soporte exacto para negrita/normal sin heredar negritas no deseadas
     function replaceWithRichSegments(xmlDoc, targetPhrase, richParts) {
       const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
       const paragraphs = Array.from(xmlDoc.getElementsByTagNameNS(ns, 'p'));
@@ -2215,7 +2214,6 @@
         const matchIdx = fullText.indexOf(targetPhrase);
         if (matchIdx === -1) return;
 
-        // Encontrar el run donde empieza el texto previo y el run donde termina targetPhrase para preservar sus estilos propios
         let acc = 0;
         let preRPr = runs[0].getElementsByTagNameNS(ns, 'rPr')[0];
         let postRPr = runs[runs.length - 1].getElementsByTagNameNS(ns, 'rPr')[0];
@@ -2234,7 +2232,6 @@
           acc += rLen;
         });
 
-        // Tomar como base para el texto no-negrita un rPr limpio sin <w:b/>
         const cleanBaseRPr = preRPr ? preRPr.cloneNode(true) : xmlDoc.createElementNS(ns, 'w:rPr');
         Array.from(cleanBaseRPr.getElementsByTagNameNS(ns, 'b')).forEach(n => cleanBaseRPr.removeChild(n));
         Array.from(cleanBaseRPr.getElementsByTagNameNS(ns, 'bCs')).forEach(n => cleanBaseRPr.removeChild(n));
@@ -2268,15 +2265,12 @@
           p.appendChild(r);
         };
 
-        // 1. Texto anterior (conservando negrita si el texto original previo la tenía, ej. "y por la otra, ")
         appendRunWithRPr(beforeText, preRPr ? preRPr : cleanBaseRPr, null);
 
-        // 2. Fragmentos de la cláusula del contratista (control estricto: solo nombre, cédula, empresa y NIT en negrita)
         richParts.forEach(rp => {
           appendRunWithRPr(rp.text, cleanBaseRPr, Boolean(rp.bold));
         });
 
-        // 3. Texto posterior ("y que en adelante se denominará EL/LA CONTRATISTA, hemos convenido...") SIN negrita heredada
         appendRunWithRPr(afterText, cleanPostRPr, false);
       });
     }
@@ -2368,7 +2362,6 @@
         const runs = Array.from(p.getElementsByTagNameNS(ns, 'r'));
         if (!runs.length) return;
 
-        // 1. Poner en negrita PRIMERO, SEGUNDO, TERCERO, etc.
         const fullTxt = runs.map(r => r.textContent).join('');
         const matchOrd = fullTxt.match(ordinalRegex);
         if (matchOrd) {
@@ -2382,7 +2375,6 @@
           });
         }
 
-        // 2. Concordancia de género femenino (LA CONTRATISTA / la contratista) fuera de las firmas
         if (isNaturalFem && !inSignatureTable) {
           runs.forEach(r => {
             const ts = Array.from(r.getElementsByTagNameNS(ns, 't'));
@@ -2402,7 +2394,6 @@
           });
         }
 
-        // 3. Asegurar que EL CONTRATISTA / LA CONTRATISTA en el párrafo introductorio ("se denominará EL/LA CONTRATISTA") esté en negrita
         if (fullTxt.includes('denominará') && (fullTxt.includes('EL CONTRATISTA') || fullTxt.includes('LA CONTRATISTA'))) {
           runs.forEach(r => {
             if (r.textContent.includes('EL CONTRATISTA') || r.textContent.includes('LA CONTRATISTA') || r.textContent.includes('CONTRATISTA')) {
@@ -2544,8 +2535,6 @@
       const motivoAnticipadaNorm = normalizeSentenceCase(f.motivoAnticipada, false) || 'acuerdo mutuo entre las partes';
       const motivoNoEjecNorm = normalizeSentenceCase(f.motivoNoEjecutada, false) || 'no se inició la ejecución del objeto contractual';
 
-      // Segmentos enriquecidos exactamente como en las capturas 3 y 4:
-      // SOLO nombre del contratista/rep. legal, su cédula, razón social de la empresa y NIT van en MAYÚSCULA y NEGRITA.
       const clausulaRichParts = f.tipoPersona === 'juridica'
         ? [
             { text: contratistaUpper, bold: true },
@@ -2688,7 +2677,6 @@
           }
         }
 
-        // Reemplazo enriquecido de la cláusula del contratista
         replaceWithRichSegments(xmlDoc, placeholderClausula, clausulaRichParts);
         replacePreservingFormatting(xmlDoc, textReplacements);
 
@@ -2715,7 +2703,7 @@
               });
             }
 
-            // Tabla de especificaciones contractuales (VALOR INICIAL, VALOR ADICIÓN y VALOR TOTAL alineados a la IZQUIERDA)
+            // Tabla de especificaciones contractuales
             else if (tblText.includes('PLAZO INICIAL') && tblText.includes('OBJETO')) {
               let rowProrroga = null;
               let rowSuspension = null;
@@ -2817,7 +2805,7 @@
               });
             }
 
-            // Tabla de Balance Financiero: alinear BALANCE GENERAL al centro y poner en negrita Total (1)+(2), Causado sin pagar (4) y Saldo
+            // Tabla de Balance Financiero (Corregida)
             else if (tblText.includes('BALANCE FINANCIERO')) {
               let pagoRowIdx = 0;
               const pagosActivos = getSortedActivePagos(f.pagos);
@@ -2834,16 +2822,16 @@
                   setCellText(cells[1], fmt(vIni), { align: 'center' });
                 } else if (c0.includes('VALOR DE LAS ADICIONES (2)') && cells[1]) {
                   setCellText(cells[1], fmt(vAdi), { align: 'center' });
-                } else if (c0.includes('VALOR TOTAL') && cells[1]) {
+                } else if (c0.includes('VALOR TOTAL EJECUTADO') && cells[1]) {
+                  setCellText(cells[1], fmt(vEje), { align: 'center', bold: true });
+                } else if ((c0.includes('VALOR DE SALDO') || c0.includes('POR ANULAR') || c0.includes('A LA FECHA')) && !c0.includes('PAGADO') && cells[1]) {
+                  setCellText(cells[1], fmt(vAnu), { align: 'center', bold: true });
+                } else if ((c0.startsWith('VALOR TOTAL') || c0.includes('(1) + (2)')) && cells[1]) {
                   setCellText(cells[1], fmt(vTot), { align: 'center', bold: true });
                 } else if (c0.includes('VALOR PAGADO A LA FECHA (3)') && cells[1]) {
                   setCellText(cells[1], fmt(vPag), { align: 'center' });
                 } else if ((c0.includes('CAUSADO') || c0.includes('NO SE HA PAGADO') || c0.includes('(4)')) && cells[1]) {
                   setCellText(cells[1], fmt(vPen), { align: 'center', bold: true });
-                } else if (c0.includes('VALOR TOTAL EJECUTADO') && cells[1]) {
-                  setCellText(cells[1], fmt(vEje), { align: 'center', bold: true });
-                } else if ((c0.includes('SALDO') || c0.includes('POR ANULAR') || c0.includes('A LA FECHA')) && cells[1]) {
-                  setCellText(cells[1], fmt(vAnu), { align: 'center', bold: true });
                 }
 
                 for (let i = 1; i < cells.length; i++) {
@@ -2863,7 +2851,7 @@
               });
             }
 
-            // Tabla de Firmas: asegurar que en TODAS las plantillas (incluidas anticipadas) aparezca el nombre del Supervisor/Interventor encima del cargo
+            // Tabla de Firmas
             else if (tblText.includes('DECANA') || tblText.includes('ORDENADORA DEL GASTO') || tblText.includes('SUPERVISOR') || tblText.includes('INTERVENTOR')) {
               rows.forEach(tr => {
                 const cells = Array.from(tr.getElementsByTagNameNS(ns, 'tc'));
@@ -2882,10 +2870,7 @@
             }
           });
 
-          // Aplicar reglas de negrita en Acuerdos (PRIMERO, SEGUNDO...) y género (LA CONTRATISTA / la contratista)
           applyAcuerdosAndGenderRules(xmlDoc, f);
-
-          // Mantener texto previo unido a las firmas para que nunca queden en una hoja sola
           keepSignaturesWithPreviousText(xmlDoc);
         }
 
