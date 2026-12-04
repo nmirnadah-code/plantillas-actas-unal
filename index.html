@@ -279,7 +279,7 @@
         <p><strong>1. Empresa 2018 vs. 2068:</strong> Si eliges Empresa <strong>2068</strong>, el sistema antepone automáticamente <strong>UGI</strong> antes de la sigla en todo el documento (ej. <em>UGI OPS No. 5 de 2026</em>).</p>
         <p><strong>2. Ordenadora del Gasto desbloqueable:</strong> El nombre y cédula de la Decana vienen protegidos con bloqueo automático según la fecha de firma, pero puedes presionar el botón <em>Cambiar Decana / Cédula</em> cuando exista encargatura.</p>
         <p><strong>3. Concordancia de género y formatos:</strong> Si seleccionas Persona Natural Femenina, el texto cambia automáticamente a <em>LA CONTRATISTA</em> / <em>la contratista</em> (manteniendo <em>CONTRATISTA</em> en la firma), y los acuerdos (<em>PRIMERO</em>, <em>SEGUNDO</em>, etc.) y saldos clave quedan en negrita.</p>
-        <p><strong>4. Control de firmas en página:</strong> Al generar el Word se aplica retención de párrafo para evitar que las firmas queden solas en la última hoja.</p>
+        <p><strong>4. Control de firmas en página:</strong> Al generar el Word se mantiene el último acuerdo unido con la fecha y las firmas para evitar cortes de hoja.</p>
       </div>
       <div class="text-right pt-2">
         <button onclick="toggleModal(false)" class="px-4 py-2 rounded-lg unal-navy text-white text-xs font-bold">Entendido</button>
@@ -2336,6 +2336,98 @@
       });
     }
 
+    // Reconstruye el párrafo introductorio ("Entre los suscritos...") dejando en negrita únicamente los nombres, cédulas, NIT y denominaciones de parte
+    function normalizeIntroductoryParagraphFormatting(xmlDoc, f, decana, ccDecana) {
+      const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+      const paragraphs = Array.from(xmlDoc.getElementsByTagNameNS(ns, 'p'));
+      const contratistaUpper = (f.contratista || '___').toUpperCase();
+      const idContratistaUpper = (f.identificacion || '___').toUpperCase();
+      const empresaUpper = (f.empresaNombre || '___').toUpperCase();
+      const nitEmpresaUpper = (f.empresaNit || '___').toUpperCase();
+      const denomContratista = (f.tipoPersona === 'natural' && f.genero === 'F') ? 'LA CONTRATISTA' : 'EL CONTRATISTA';
+
+      const boldTargets = [
+        decana,
+        ccDecana,
+        'UNIVERSIDAD NACIONAL DE COLOMBIA',
+        'NIT 899.999.063-3',
+        'LA UNIVERSIDAD',
+        contratistaUpper,
+        idContratistaUpper,
+        empresaUpper,
+        `NIT ${nitEmpresaUpper}`,
+        nitEmpresaUpper,
+        denomContratista
+      ].filter(v => v && v !== '___' && v !== 'NIT ___');
+
+      // Ordenar de más largo a más corto para evitar coincidencias parciales
+      boldTargets.sort((a, b) => b.length - a.length);
+
+      paragraphs.forEach(p => {
+        const runs = Array.from(p.getElementsByTagNameNS(ns, 'r'));
+        if (!runs.length) return;
+        const fullTxt = runs.map(r => r.textContent).join('');
+        if (!fullTxt.includes('Entre los suscritos')) return;
+
+        // Obtener rPr base sin negrita
+        const sampleRPr = runs[0].getElementsByTagNameNS(ns, 'rPr')[0];
+        const baseRPr = sampleRPr ? sampleRPr.cloneNode(true) : xmlDoc.createElementNS(ns, 'w:rPr');
+        Array.from(baseRPr.getElementsByTagNameNS(ns, 'b')).forEach(n => baseRPr.removeChild(n));
+        Array.from(baseRPr.getElementsByTagNameNS(ns, 'bCs')).forEach(n => baseRPr.removeChild(n));
+
+        // Limpiar runs existentes
+        runs.forEach(r => { if (r.parentNode === p) p.removeChild(r); });
+
+        // Tokenizar el texto marcando únicamente los boldTargets en negrita
+        let remaining = fullTxt;
+        while (remaining.length > 0) {
+          let earliestIdx = -1;
+          let matchedToken = '';
+
+          for (const target of boldTargets) {
+            const idx = remaining.indexOf(target);
+            if (idx !== -1 && (earliestIdx === -1 || idx < earliestIdx)) {
+              earliestIdx = idx;
+              matchedToken = target;
+            }
+          }
+
+          if (earliestIdx === -1) {
+            const r = xmlDoc.createElementNS(ns, 'w:r');
+            r.appendChild(baseRPr.cloneNode(true));
+            const t = xmlDoc.createElementNS(ns, 'w:t');
+            t.setAttribute('xml:space', 'preserve');
+            t.textContent = remaining;
+            r.appendChild(t);
+            p.appendChild(r);
+            break;
+          }
+
+          if (earliestIdx > 0) {
+            const normalChunk = remaining.slice(0, earliestIdx);
+            const rNorm = xmlDoc.createElementNS(ns, 'w:r');
+            rNorm.appendChild(baseRPr.cloneNode(true));
+            const tNorm = xmlDoc.createElementNS(ns, 'w:t');
+            tNorm.setAttribute('xml:space', 'preserve');
+            tNorm.textContent = normalChunk;
+            rNorm.appendChild(tNorm);
+            p.appendChild(rNorm);
+          }
+
+          const rBold = xmlDoc.createElementNS(ns, 'w:r');
+          rBold.appendChild(baseRPr.cloneNode(true));
+          setRunBoldState(xmlDoc, rBold, true);
+          const tBold = xmlDoc.createElementNS(ns, 'w:t');
+          tBold.setAttribute('xml:space', 'preserve');
+          tBold.textContent = matchedToken;
+          rBold.appendChild(tBold);
+          p.appendChild(rBold);
+
+          remaining = remaining.slice(earliestIdx + matchedToken.length);
+        }
+      });
+    }
+
     function applyAcuerdosAndGenderRules(xmlDoc, f) {
       const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
       const paragraphs = Array.from(xmlDoc.getElementsByTagNameNS(ns, 'p'));
@@ -2362,6 +2454,7 @@
         const runs = Array.from(p.getElementsByTagNameNS(ns, 'r'));
         if (!runs.length) return;
 
+        // 1. Poner en negrita PRIMERO, SEGUNDO, TERCERO, etc.
         const fullTxt = runs.map(r => r.textContent).join('');
         const matchOrd = fullTxt.match(ordinalRegex);
         if (matchOrd) {
@@ -2375,6 +2468,7 @@
           });
         }
 
+        // 2. Concordancia de género femenino (LA CONTRATISTA / la contratista) fuera de las firmas
         if (isNaturalFem && !inSignatureTable) {
           runs.forEach(r => {
             const ts = Array.from(r.getElementsByTagNameNS(ns, 't'));
@@ -2393,18 +2487,52 @@
             });
           });
         }
-
-        if (fullTxt.includes('denominará') && (fullTxt.includes('EL CONTRATISTA') || fullTxt.includes('LA CONTRATISTA'))) {
-          runs.forEach(r => {
-            if (r.textContent.includes('EL CONTRATISTA') || r.textContent.includes('LA CONTRATISTA') || r.textContent.includes('CONTRATISTA')) {
-              makeRunBold(xmlDoc, r);
-            }
-          });
-        }
       });
     }
 
-    function keepSignaturesWithPreviousText(xmlDoc) {
+    // Evita salto de página innecesario en la sección de garantías/pólizas cuando está habilitada
+    function removePolizaPageBreaks(xmlDoc) {
+      const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+      const body = xmlDoc.getElementsByTagNameNS(ns, 'body')[0];
+      if (!body) return;
+
+      const children = Array.from(body.childNodes);
+      const polizaIdx = children.findIndex(n =>
+        n.localName === 'p' && n.textContent.toUpperCase().includes('ESTUVO AMPARADA(O) POR LA(S) GARANTÍA(S)')
+      );
+      if (polizaIdx === -1) return;
+
+      // Revisar desde el párrafo de garantías hasta 4 elementos después (incluyendo tabla y siguiente numeral)
+      const start = Math.max(0, polizaIdx - 1);
+      const end = Math.min(children.length - 1, polizaIdx + 4);
+
+      for (let i = start; i <= end; i++) {
+        const node = children[i];
+        if (!node || !node.getElementsByTagNameNS) continue;
+
+        // Quitar pageBreakBefore
+        Array.from(node.getElementsByTagNameNS(ns, 'pageBreakBefore')).forEach(el => {
+          if (el.parentNode) el.parentNode.removeChild(el);
+        });
+
+        // Quitar saltos de página explícitos <w:br w:type="page"/>
+        Array.from(node.getElementsByTagNameNS(ns, 'br')).forEach(br => {
+          if (br.getAttribute('w:type') === 'page' && br.parentNode) {
+            br.parentNode.removeChild(br);
+          }
+        });
+
+        // Quitar keepNext en la tabla de garantías para que no fuerce salto de bloque gigante
+        if (node.localName === 'tbl') {
+          Array.from(node.getElementsByTagNameNS(ns, 'keepNext')).forEach(el => {
+            if (el.parentNode) el.parentNode.removeChild(el);
+          });
+        }
+      }
+    }
+
+    // Mantiene el último acuerdo (ej. QUINTO) junto con el párrafo de constancia y la tabla de firmas sin romper filas
+    function keepLastAcuerdoWithSignatures(xmlDoc) {
       const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
       const body = xmlDoc.getElementsByTagNameNS(ns, 'body')[0];
       if (!body) return;
@@ -2421,6 +2549,7 @@
 
       const sigTable = children[sigTblIdx];
 
+      // Asegurar que ninguna fila de firmas se parta a la mitad y que las filas de firmas se mantengan juntas
       const sigRows = Array.from(sigTable.getElementsByTagNameNS(ns, 'tr'));
       sigRows.forEach((tr, rIdx) => {
         let trPr = tr.getElementsByTagNameNS(ns, 'trPr')[0];
@@ -2432,8 +2561,7 @@
           trPr.appendChild(xmlDoc.createElementNS(ns, 'w:cantSplit'));
         }
         if (rIdx < sigRows.length - 1) {
-          const rowPs = Array.from(tr.getElementsByTagNameNS(ns, 'p'));
-          rowPs.forEach(p => {
+          Array.from(tr.getElementsByTagNameNS(ns, 'p')).forEach(p => {
             let pPr = p.getElementsByTagNameNS(ns, 'pPr')[0];
             if (!pPr) {
               pPr = xmlDoc.createElementNS(ns, 'w:pPr');
@@ -2446,8 +2574,22 @@
         }
       });
 
-      let nonEmptyCount = 0;
-      for (let i = sigTblIdx - 1; i >= 0 && nonEmptyCount < 2; i--) {
+      // Buscar hacia atrás hasta incluir el último acuerdo (QUINTO / CUARTO / TERCERO) y unirlo con "Para constancia se firma..." y la tabla de firmas
+      const ordinalRegex = /^\s*(PRIMERO|SEGUNDO|TERCERO|CUARTO|QUINTO|SEXTO|SÉPTIMO|SEPTIMO|OCTAVO)\s*[\.:-]?/i;
+      let startBindIdx = sigTblIdx - 1;
+      for (let i = sigTblIdx - 1; i >= 0; i--) {
+        const node = children[i];
+        if (node.localName === 'p') {
+          startBindIdx = i;
+          if (ordinalRegex.test(node.textContent || '')) {
+            break;
+          }
+        } else if (node.localName === 'tbl') {
+          break;
+        }
+      }
+
+      for (let i = startBindIdx; i < sigTblIdx; i++) {
         const node = children[i];
         if (node.localName === 'p') {
           let pPr = node.getElementsByTagNameNS(ns, 'pPr')[0];
@@ -2461,24 +2603,8 @@
           if (!pPr.getElementsByTagNameNS(ns, 'keepLines')[0]) {
             pPr.appendChild(xmlDoc.createElementNS(ns, 'w:keepLines'));
           }
-          if (node.textContent.trim().length > 0) {
-            nonEmptyCount++;
-          }
         }
       }
-
-      const allPs = Array.from(xmlDoc.getElementsByTagNameNS(ns, 'p'));
-      allPs.forEach(p => {
-        const pPr = p.getElementsByTagNameNS(ns, 'pPr')[0];
-        if (!pPr) return;
-        const spacing = pPr.getElementsByTagNameNS(ns, 'spacing')[0];
-        if (spacing) {
-          const lineAttr = parseInt(spacing.getAttribute('w:line') || '0', 10);
-          if (lineAttr >= 276) {
-            spacing.setAttribute('w:line', '252');
-          }
-        }
-      });
     }
 
     async function buildModifiedDocxBlob() {
@@ -2540,7 +2666,7 @@
             { text: contratistaUpper, bold: true },
             { text: `, ${identWord} con cédula de ciudadanía `, bold: false },
             { text: idContratistaUpper, bold: true },
-            { text: ` expedida en ${f.ciudadExpedicion || 'Bogotá D.C.'}, en su calidad de representante legal de la empresa `, bold: false },
+            { text: ` expedida en ${f.ciudadExpedicion || 'Bogotá D.C.'}, en su calidad de representante legal de la empresa: `, bold: false },
             { text: empresaUpper, bold: true },
             { text: `, identificada con NIT `, bold: false },
             { text: nitEmpresaUpper, bold: true },
@@ -2603,20 +2729,22 @@
 
         unwrapAllSdt(xmlDoc);
 
-        if (fileName === 'word/document.xml' && !f.tienePolizas) {
-          Array.from(xmlDoc.getElementsByTagNameNS(ns, 'p')).forEach(p => {
-            if (p.textContent.toUpperCase().includes('ESTUVO AMPARADA(O) POR LA(S) GARANTÍA(S)')) {
-              if (p.parentNode) p.parentNode.removeChild(p);
-            }
-          });
-          Array.from(xmlDoc.getElementsByTagNameNS(ns, 'tbl')).forEach(tbl => {
-            if (tbl.textContent.toUpperCase().includes('VIGENCIA DE LOS AMPAROS')) {
-              if (tbl.parentNode) tbl.parentNode.removeChild(tbl);
-            }
-          });
-        }
-
         if (fileName === 'word/document.xml') {
+          if (!f.tienePolizas) {
+            Array.from(xmlDoc.getElementsByTagNameNS(ns, 'p')).forEach(p => {
+              if (p.textContent.toUpperCase().includes('ESTUVO AMPARADA(O) POR LA(S) GARANTÍA(S)')) {
+                if (p.parentNode) p.parentNode.removeChild(p);
+              }
+            });
+            Array.from(xmlDoc.getElementsByTagNameNS(ns, 'tbl')).forEach(tbl => {
+              if (tbl.textContent.toUpperCase().includes('VIGENCIA DE LOS AMPAROS')) {
+                if (tbl.parentNode) tbl.parentNode.removeChild(tbl);
+              }
+            });
+          } else {
+            removePolizaPageBreaks(xmlDoc);
+          }
+
           const extras = f.considerandosExtra
             .map(x => normalizeSentenceCase(x, true))
             .filter(Boolean);
@@ -2703,7 +2831,7 @@
               });
             }
 
-            // Tabla de especificaciones contractuales
+            // Tabla de especificaciones contractuales (OBJETO justificado)
             else if (tblText.includes('PLAZO INICIAL') && tblText.includes('OBJETO')) {
               let rowProrroga = null;
               let rowSuspension = null;
@@ -2713,7 +2841,7 @@
                 if (cells.length < 2) return;
                 const c0 = cells[0].textContent.trim().toUpperCase();
 
-                if (c0.startsWith('OBJETO')) setCellText(cells[1], f.objeto || '', { align: 'left' });
+                if (c0.startsWith('OBJETO')) setCellText(cells[1], f.objeto || '', { align: 'both' });
                 else if (c0.startsWith('PLAZO INICIAL')) setCellText(cells[1], pIni ? `${pIni} días` : '', { align: 'left' });
                 else if (c0.startsWith('PRÓRROGA')) rowProrroga = tr;
                 else if (c0.startsWith('SUSPENSIÓN')) rowSuspension = tr;
@@ -2805,7 +2933,7 @@
               });
             }
 
-            // Tabla de Balance Financiero (Corregida)
+            // Tabla de Balance Financiero
             else if (tblText.includes('BALANCE FINANCIERO')) {
               let pagoRowIdx = 0;
               const pagosActivos = getSortedActivePagos(f.pagos);
@@ -2871,7 +2999,8 @@
           });
 
           applyAcuerdosAndGenderRules(xmlDoc, f);
-          keepSignaturesWithPreviousText(xmlDoc);
+          normalizeIntroductoryParagraphFormatting(xmlDoc, f, decana, ccDecana);
+          keepLastAcuerdoWithSignatures(xmlDoc);
         }
 
         zip.file(fileName, serializer.serializeToString(xmlDoc));
